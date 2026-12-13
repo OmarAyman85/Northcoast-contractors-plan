@@ -431,7 +431,7 @@ addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(PROJECTS[h]
 showProject(PROJECTS[h0]?h0:PROJECTS[last]?last:"almond")}
 // ===== Shared sync (works for anyone, on desktop or mobile) =====
 // Fill these two once, OR use the "Sync settings" button inside the page.
-const SYNC0={url:"",code:""}; // e.g. url:"https://my-project-default-rtdb.firebaseio.com"  code:"almond-2026"
+const SYNC0={url:"https://northcoast-contractors-plan-default-rtdb.europe-west1.firebasedatabase.app",code:"123456"}; // e.g. url:"https://my-project-default-rtdb.firebaseio.com"  code:"almond-2026"
 function getSync(){let u=SYNC0.url,c=SYNC0.code;try{const o=JSON.parse(localStorage.getItem("plan_sync")||"null");if(o&&o.url){u=o.url;c=o.code}}catch(e){}
 u=(u||"").trim().replace(/\/+$/,"");c=(c||"").trim();return u?{url:u,code:c||"team"}:null}
 function remoteDB(cfg){const base=cfg.url+"/plans/"+encodeURIComponent(cfg.code);
