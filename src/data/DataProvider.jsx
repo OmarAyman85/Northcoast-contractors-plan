@@ -168,11 +168,7 @@ const useComments = (projectId, unitId) =>
 
 const useChat = () => useLive('chat', () => query(collection(db, 'chat'), orderBy('at', 'desc'), limit(100)))?.toReversed()
 
-function useLog() {
-  const { member, can } = useData()
-  return useLive('log/' + can.admin, () =>
-    query(collection(db, 'log'), ...(can.admin ? [] : [where('by', '==', member.id)]), orderBy('at', 'desc'), limit(100)))
-}
+const useLog = () => useLive('log', () => query(collection(db, 'log'), orderBy('at', 'desc'), limit(100))) // admins only
 
 const useMembers = () => useLive('members', () => collection(db, 'members'))?.sort(byName)
 

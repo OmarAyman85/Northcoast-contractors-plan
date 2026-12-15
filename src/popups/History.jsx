@@ -3,10 +3,10 @@ import { ago } from '../logic/dates.js'
 import Popup from '../ui/Popup.jsx'
 
 export default function History({ onClose }) {
-  const { can, projects, useLog } = useData()
+  const { projects, useLog } = useData()
   const list = useLog()
   return (
-    <Popup title="History" subtitle={can.admin ? 'The latest 100 changes by everyone' : 'Your latest 100 changes'} onClose={onClose}>
+    <Popup title="History" subtitle="The latest 100 changes by everyone" onClose={onClose}>
       {list?.length === 0 && <p className="empty">No changes yet. Tick a work or write a comment.</p>}
       {list?.map((e) => (
         <div className="lgi" key={e.id}>

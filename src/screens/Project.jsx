@@ -73,11 +73,6 @@ export default function Project({ projectId, tab }) {
           <div className="tt"><h1 dir="auto">{project.name}</h1><div className="sub2" dir="auto">{project.description}</div></div>
           {can.edit(projectId) && <button className="chip" type="button" onClick={() => open('weights', { projectId })}>Weights</button>}
         </div>
-        {projects.length > 1 && (
-          <div className="seg" id="proj" role="group" aria-label="Project">
-            {projects.map((p) => <button type="button" key={p.id} aria-pressed={p.id === projectId} onClick={() => navigate(p.id, tab)}>{p.name}</button>)}
-          </div>
-        )}
         <div className="seg" id="tabs" role="group" aria-label="View">
           {TABS.map(([name, text]) => (
             <button type="button" key={name} aria-pressed={tab === name} onClick={() => navigate(projectId, name)}>

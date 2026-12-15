@@ -17,7 +17,7 @@ test('a project deleted by someone else closes its screens instead of crashing',
   expect(screen.getByText(/No projects yet/)).toBeVisible()
   await act(() => new Promise((r) => setTimeout(r, 50)))
 })
-test('the top bar stays on every screen, and only admins see People', async () => {
+test('the top bar stays on every screen, and only admins see History and People', async () => {
   const links = () => within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('button').map((b) => b.textContent)
   const { user, rerender } = show(<Main />)
   expect(links()).toEqual(['⌂ Home', '💬 Chat', 'History', 'People'])
@@ -25,7 +25,7 @@ test('the top bar stays on every screen, and only admins see People', async () =
   expect(screen.getByRole('button', { name: '⌂ Home' })).toHaveAttribute('aria-current', 'page')
   expect(screen.getByText('Choose a project')).toBeVisible()
   rerender(<Main />, makeData({ role: 'manager' }))
-  expect(links()).toEqual(['⌂ Home', '💬 Chat', 'History'])
+  expect(links()).toEqual(['⌂ Home', '💬 Chat'])
 })
 test('a project appears only when all its parts have arrived', () => {
   const parts = { units: { a: [], b: [] }, works: { a: [], b: [] }, trades: { a: [] } }

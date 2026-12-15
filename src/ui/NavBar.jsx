@@ -15,7 +15,7 @@ export default function NavBar({ projectId }) {
         <nav aria-label="Main">
           <button className="chip" type="button" aria-current={projectId ? undefined : 'page'} onClick={() => navigate(null)}>⌂ Home</button>
           <button className="chip" type="button" onClick={() => open('chat')}>💬 Chat</button>
-          <button className="chip" type="button" onClick={() => open('history')}>History</button>
+          {can.admin && <button className="chip" type="button" onClick={() => open('history')}>History</button>}
           {can.admin && <button className="chip wide" type="button" onClick={() => open('people')}>People</button>}
         </nav>
         <SyncBadge online={online} waiting={waiting} />

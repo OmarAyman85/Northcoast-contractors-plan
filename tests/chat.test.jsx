@@ -29,12 +29,10 @@ test('history names the person and the project, even a deleted one', () => {
     { id: 'a', projectId: 'p', by: 'x', name: 'Zed', text: 'marked done: Painting', at: null },
     { id: 'b', projectId: 'gone', by: 'x', name: 'Zed', text: 'deleted project Old', at: null },
   ]
-  const { rerender } = show(<History onClose={() => {}} />, makeData({ useLog }))
+  show(<History onClose={() => {}} />, makeData({ useLog }))
   expect(screen.getByRole('dialog', { name: 'History' })).toBeVisible()
   expect(screen.getByText('Zed · Alpha · just now')).toBeVisible()
   expect(screen.getByText('Zed · just now')).toBeVisible()
-  rerender(<History onClose={() => {}} />, makeData({ role: 'supervisor', useLog }))
-  expect(screen.getByText('Your latest 100 changes')).toBeVisible()
 })
 test('new messages keep working when the browser’s scrolling returns a promise', () => {
   Element.prototype.scrollIntoView = () => Promise.resolve()
