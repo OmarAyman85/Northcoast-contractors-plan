@@ -123,3 +123,9 @@ body.open .app{padding-bottom:68vh}
  .hero{height:270px}#qa{flex-wrap:wrap;overflow:visible}#v-plan #chips{flex-wrap:wrap;overflow:visible}
  .view{grid-column:2}#home .box{max-width:1080px}.hh h2{font-size:36px}.pc img{height:280px}
 }
+/* ===== added in the React version ===== */
+#login h2{text-align:center}#login p{margin:0}.alt{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}.lk{min-height:32px}
+.loading{padding:40vh 16px;text-align:center}
+.sync.off i{background:var(--wn)}.sync{white-space:normal}
+.tsts{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:0;right:0;z-index:2000;display:grid;gap:6px;justify-items:center;pointer-events:none}
+.tsts .tst{position:static;transform:none;pointer-events:auto;display:flex;gap:10px;align-items:center;border-radius:18px;animation:vin .3s both}.tst button{border:0;background:none;color:#fff;font-weight:600;min-height:28px;padding:0 4px}
