@@ -8,7 +8,9 @@ import { useOpen } from '../popups/open.js'
 import { navigate } from '../ui/history.js'
 import { Dots } from '../ui/icons.jsx'
 import SyncBadge from '../ui/SyncBadge.jsx'
+import ContractorView from './ContractorView.jsx'
 import PlanView from './PlanView.jsx'
+import WeekView from './WeekView.jsx'
 
 function Photo({ project, slot, index, plan }) {
   const { can, actions, useImage } = useData()
@@ -93,6 +95,8 @@ export default function Project({ projectId, tab }) {
         </div>
       </div>
       {tab === 'plan' && <PlanView project={project} onUnit={setUnitId} selected={unitId} />}
+      {tab === 'contractors' && <ContractorView projectId={projectId} onUnit={showUnit} />}
+      {tab === 'week' && <WeekView projectId={projectId} onUnit={showUnit} />}
       {unitId && units[projectId].some((u) => u.id === unitId) && <Unit projectId={projectId} unitId={unitId} onClose={() => setUnitId(null)} />}
     </main>
   )
