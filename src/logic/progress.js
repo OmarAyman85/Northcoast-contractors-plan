@@ -1,0 +1,53 @@
+import { daysLeft, dueStatus } from './dates.js'
+
+const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0)
+
+export function buildRows(works, trades, unitId, today) {
+  const groups = Map.groupBy(works.filter((w) => w.unitId === unitId), (w) => w.tradeId)
+  return [...groups]
+    .map(([tradeId, list]) => {
+      const trade = trades.find((t) => t.id === tradeId) ?? { name: 'Unnamed work', weight: 1, order: Infinity }
+      const steps = list.sort(byOrder)
+      const open = steps.filter((s) => !s.done && s.deadline).map((s) => daysLeft(s.deadline, today))
+      const due = steps.map((s) => dueStatus(s, today))
+      return {
+        tradeId,
+        name: trade.name,
+        weight: trade.weight,
+        order: trade.order,
+        steps,
+        hasSteps: steps.some((s) => s.step),
+        done: steps.every((s) => s.done),
+        share: steps.filter((s) => s.done).length / steps.length,
+        contractorIds: [...new Set(steps.flatMap((s) => s.contractorIds))],
+        late: due.includes('late'),
+        soon: due.includes('soon'),
+        daysLeft: open.length ? Math.min(...open) : null,
+        postponed: Math.max(...steps.map((s) => s.postponed)),
+      }
+    })
+    .sort(byOrder)
+}
+
+export function unitProgress(rows) {
+  const total = rows.reduce((sum, r) => sum + r.weight, 0)
+  return total ? rows.reduce((sum, r) => sum + r.weight * r.share, 0) / total : 0
+}
+
+export function projectProgress(units, works, trades, today) {
+  if (!units.length) return 0
+  return units.reduce((sum, u) => sum + unitProgress(buildRows(works, trades, u.id, today)), 0) / units.length
+}
+
+export function weightShares(trades) {
+  const total = trades.reduce((sum, t) => sum + t.weight, 0)
+  return new Map(trades.map((t) => [t.id, total ? t.weight / total : 0]))
+}
+
+export const PROBLEM = 3 // postponed this many times
+
+export function unitFlags(rows, today) {
+  const steps = rows.flatMap((r) => r.steps)
+  const count = (status) => steps.filter((s) => dueStatus(s, today) === status).length
+  return { late: count('late'), soon: count('soon'), problem: steps.filter((s) => s.postponed >= PROBLEM).length }
+}

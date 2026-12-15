@@ -1,0 +1,64 @@
+import { expect, test } from 'vitest'
+import { buildRows, projectProgress, unitFlags, unitProgress, weightShares } from '../src/logic/progress.js'
+
+const today = '2026-12-15'
+let n = 0
+const work = (tradeId, step, done, more) => ({
+  id: 'w' + ++n, unitId: 'u1', tradeId, step, done, order: n, contractorIds: [], start: null, deadline: null, postponed: 0, note: '', ...more,
+})
+const trades = [
+  { id: 'paint', name: 'Painting', weight: 2, order: 2 },
+  { id: 'block', name: 'Block works', weight: 3, order: 0 },
+  { id: 'plas', name: 'Plastering', weight: 5, order: 1 },
+]
+const works = [
+  work('paint', '', false),
+  work('block', '', true),
+  work('plas', 'First fix', true), work('plas', 'Final ceiling', true), work('plas', 'Final walls', false),
+]
+const rows = (w = works, t = trades) => buildRows(w, t, 'u1', today)
+
+test('a category adds its weight times the share of finished steps', () => {
+  expect(unitProgress(rows())).toBeCloseTo((3 + (5 * 2) / 3) / 10)
+})
+test('rows follow the category order', () => {
+  expect(rows().map((r) => r.name)).toEqual(['Block works', 'Plastering', 'Painting'])
+})
+test('a category is done only when every step is done', () => {
+  expect(rows()[1]).toMatchObject({ done: false, hasSteps: true })
+  expect(rows(works.map((w) => ({ ...w, done: true })))[1].done).toBe(true)
+})
+test('a category without steps is done when its only work is done', () => {
+  expect(rows()[0]).toMatchObject({ done: true, hasSteps: false })
+})
+test('works of other units are left out', () => {
+  expect(rows([...works, work('paint', '', true, { unitId: 'u2' })])[2].done).toBe(false)
+})
+test('a category the unit does not have is left out of its total weight', () => {
+  expect(unitProgress(rows([work('block', '', true)]))).toBe(1)
+})
+test('no works, or only weights of 0, gives 0', () => {
+  expect(unitProgress([])).toBe(0)
+  expect(unitProgress(rows(works, trades.map((t) => ({ ...t, weight: 0 }))))).toBe(0)
+})
+test('a work whose category is missing counts with weight 1', () => {
+  expect(rows([work('gone', '', true)], [])[0].weight).toBe(1)
+})
+test('project progress is the plain average of its units', () => {
+  const two = [work('block', '', true), work('block', '', false, { unitId: 'u2' })]
+  expect(projectProgress([{ id: 'u1' }, { id: 'u2' }], two, trades, today)).toBe(0.5)
+  expect(projectProgress([], [], [], today)).toBe(0)
+})
+test('weight shares add up to the whole', () => {
+  expect([...weightShares(trades)]).toEqual([['paint', 0.2], ['block', 0.3], ['plas', 0.5]])
+  expect(weightShares([{ id: 'a', weight: 0 }]).get('a')).toBe(0)
+})
+test('counts late, due soon and problem steps', () => {
+  const r = rows([
+    work('plas', 'a', false, { deadline: '2026-12-10', postponed: 3 }),
+    work('plas', 'b', false, { deadline: '2026-12-16' }),
+    work('paint', '', true, { deadline: '2026-12-01', postponed: 4 }),
+  ])
+  expect(unitFlags(r, today)).toEqual({ late: 1, soon: 1, problem: 2 })
+  expect(r[0]).toMatchObject({ late: true, soon: true, daysLeft: -5, postponed: 3 })
+})
