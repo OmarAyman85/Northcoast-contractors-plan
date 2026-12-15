@@ -1,0 +1,34 @@
+import { useData } from '../data/contexts.js'
+import { AddRow } from '../ui/fields.jsx'
+import { ago } from '../logic/dates.js'
+
+/** Any list of words with author and time: comments, notes, chat. */
+export function Messages({ list, canDelete, onDelete }) {
+  return (
+    <div className="thr">
+      {list.map((m) => (
+        <div className="msg" key={m.id}>
+          <div className="by">
+            <b dir="auto">{m.name}</b><span>· {ago(m.at)}</span>
+            {canDelete(m) && <button className="lk" type="button" onClick={() => onDelete(m)}>delete</button>}
+          </div>
+          <div className="tx" dir="auto">{m.text}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export default function Comments({ projectId, unitId, tradeId, list }) {
+  const { member, can, actions } = useData()
+  return (
+    <>
+      <Messages list={list} canDelete={(m) => can.admin || m.by === member.id} onDelete={(m) => actions.deleteComment(projectId, m)} />
+      {!list.length && !can.comment(projectId) && <p className="empty">Nothing written yet.</p>}
+      {can.comment(projectId) && (
+        <AddRow label="Comment" placeholder={`Write a ${tradeId ? 'comment' : 'note'} as ${member.name}`} button="Send" maxLength={500}
+          onAdd={(text) => void actions.addComment(projectId, { unitId, tradeId, text })} />
+      )}
+    </>
+  )
+}

@@ -1,0 +1,148 @@
+import { act, fireEvent, screen, within } from '@testing-library/react'
+import { describe, expect, test, vi } from 'vitest'
+import Unit from '../src/popups/Unit.jsx'
+import { makeData, show } from './helpers.jsx'
+
+const ui = <Unit projectId="p" unitId="1A" onClose={() => {}} />
+const start = (more) => show(ui, makeData(more))
+const openWork = (user, name) => user.click(screen.getByRole('button', { name: new RegExp('^' + name) }))
+
+describe('done rule', () => {
+  test('an unfinished category cannot be ticked; its steps open with what is left', async () => {
+    const { user, data } = start()
+    await user.click(screen.getByRole('button', { name: 'Mark done: Plastering' }))
+    expect(data.actions.setDone).not.toHaveBeenCalled()
+    const popup = screen.getByRole('dialog', { name: 'Plastering' })
+    expect(within(popup).getByText('Finish all steps first. Left: Final walls')).toBeVisible()
+  })
+  test('finishing the last step shows the category as done, a new step reopens it', () => {
+    const data = makeData()
+    data.works.p[3].done = true
+    const { rerender } = show(ui, data)
+    expect(screen.getByRole('button', { name: 'Reopen: Plastering' })).toBeVisible()
+    const more = makeData()
+    more.works.p = [...data.works.p, { ...data.works.p[3], id: 'new', step: 'Extra', done: false }]
+    rerender(ui, more)
+    expect(screen.getByRole('button', { name: 'Mark done: Plastering' })).toBeVisible()
+  })
+  test('a category without steps is ticked directly', async () => {
+    const { user, data } = start()
+    await user.click(screen.getByRole('button', { name: 'Reopen: Block works' }))
+    expect(data.actions.setDone).toHaveBeenCalledWith('p', data.works.p[0], false)
+  })
+  test('a step is ticked in its popup', async () => {
+    const { user, data } = start()
+    await openWork(user, 'Plastering')
+    await user.click(screen.getByRole('button', { name: 'Mark done: Final walls' }))
+    expect(data.actions.setDone).toHaveBeenCalledWith('p', data.works.p[3], true)
+  })
+})
+
+test('each step shows its own contractor and deadline', async () => {
+  const data = makeData()
+  data.works.p[3].deadline = '2020-01-01'
+  const { user } = show(ui, data)
+  await openWork(user, 'Plastering')
+  const popup = within(screen.getByRole('dialog', { name: 'Plastering' }))
+  expect(popup.getByRole('group', { name: 'First fix' })).toHaveTextContent('Ann Lee')
+  expect(popup.getByRole('group', { name: 'Final ceiling' })).toHaveTextContent('Bob Roy')
+  expect(popup.getByRole('group', { name: 'Final walls' })).toHaveTextContent(/Late \d+ d/)
+})
+
+describe('roles', () => {
+  test('a supervisor ticks and comments but cannot edit', async () => {
+    const { user, data } = start({ role: 'supervisor' })
+    expect(screen.queryByRole('button', { name: /Edit works|Reset dates/ })).toBeNull()
+    await openWork(user, 'Block works')
+    expect(screen.queryByLabelText('Deadline')).toBeNull()
+    expect(screen.queryByLabelText('Contractor')).toBeNull()
+    await user.type(screen.getByLabelText('Comment'), 'Looks good{Enter}')
+    expect(data.actions.addComment).toHaveBeenCalledWith('p', { unitId: '1A', tradeId: 'block', text: 'Looks good' })
+  })
+  test('someone not on the project only reads', async () => {
+    const { user } = start({ role: 'none' })
+    expect(screen.queryByRole('button', { name: /Mark done|Reopen/ })).toBeNull()
+    await openWork(user, 'Block works')
+    expect(screen.queryByLabelText('Comment')).toBeNull()
+  })
+})
+
+describe('contractor field', () => {
+  const field = async (data) => {
+    const s = show(ui, data)
+    await openWork(s.user, 'Block works')
+    return { ...s, input: screen.getByLabelText('Contractor') }
+  }
+  test('an existing name is reused, ignoring capitals', async () => {
+    const data = makeData()
+    const { user, input } = await field(data)
+    await user.type(input, 'bob roy{Enter}')
+    expect(data.actions.addContractor).not.toHaveBeenCalled()
+    expect(data.actions.setContractors).toHaveBeenCalledWith('p', data.works.p[0], ['c1', 'c2'])
+  })
+  test('a new name is added to the list', async () => {
+    const data = makeData()
+    data.actions.addContractor.mockReturnValue('c9')
+    const { user, input } = await field(data)
+    await user.type(input, 'Cy{Enter}')
+    expect(data.actions.addContractor).toHaveBeenCalledWith('Cy')
+    expect(data.actions.setContractors).toHaveBeenCalledWith('p', data.works.p[0], ['c1', 'c9'])
+  })
+  test('a contractor can be taken off', async () => {
+    const data = makeData()
+    const { user } = await field(data)
+    await user.click(screen.getByRole('button', { name: 'Remove Ann Lee' }))
+    expect(data.actions.setContractors).toHaveBeenCalledWith('p', data.works.p[0], [])
+  })
+})
+
+describe('deadline field', () => {
+  const field = async () => {
+    const s = start()
+    await openWork(s.user, 'Block works')
+    return { ...s, input: screen.getByLabelText('Deadline') }
+  }
+  test('typing a date saves once, when it is complete', async () => {
+    const { data, input } = await field()
+    vi.useFakeTimers()
+    for (const value of ['0002-12-20', '0020-12-20', '0202-12-20', '2026-12-20']) fireEvent.change(input, { target: { value } })
+    act(() => vi.advanceTimersByTime(1500))
+    vi.useRealTimers()
+    expect(data.actions.setDeadline.mock.calls).toEqual([['p', data.works.p[0], '2026-12-20']])
+  })
+  test('closing the popup right after choosing a date still saves it', async () => {
+    const { data, input, user } = await field()
+    fireEvent.change(input, { target: { value: '2026-12-20' } })
+    await user.click(screen.getAllByRole('button', { name: 'Close' }).at(-1))
+    expect(data.actions.setDeadline).toHaveBeenCalledOnce()
+  })
+  test('someone else’s update does not replace what is being typed', async () => {
+    const { data, input, rerender } = await field()
+    fireEvent.change(input, { target: { value: '2026-12-20' } })
+    data.works.p[0] = { ...data.works.p[0], deadline: '2027-05-05' }
+    rerender(ui, { ...data })
+    expect(input).toHaveValue('2026-12-20')
+  })
+})
+
+test('comments can be deleted by their author or an admin', async () => {
+  const comments = [{ id: 'm1', unitId: '1A', tradeId: null, by: 'other@example.com', name: 'Other', text: 'a note', at: null }]
+  const { user, rerender } = start({ role: 'supervisor', useComments: () => comments })
+  await user.click(screen.getByRole('button', { name: 'Notes (1)' }))
+  expect(screen.getByText('a note')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'delete' })).toBeNull()
+  const admin = makeData({ useComments: () => comments })
+  rerender(ui, admin)
+  await user.click(screen.getByRole('button', { name: 'delete' }))
+  expect(admin.actions.deleteComment).toHaveBeenCalledWith('p', comments[0])
+})
+test('team names are added and removed', async () => {
+  const data = makeData()
+  data.units.p[0].pm = ['Zed']
+  const { user } = show(ui, data)
+  await user.click(screen.getByRole('button', { name: 'Team' }))
+  await user.type(screen.getByLabelText('Add a Supervisor name'), 'Sam{Enter}')
+  expect(data.actions.addTeamName).toHaveBeenCalledWith('p', data.units.p[0], 'sup', 'Sam')
+  await user.click(screen.getByRole('button', { name: 'Remove Zed' }))
+  expect(data.actions.removeTeamName).toHaveBeenCalledWith('p', data.units.p[0], 'pm', 'Zed')
+})

@@ -149,3 +149,12 @@ body.open .app{padding-bottom:68vh}
 .plan img{position:absolute;inset:0;height:100%}.lot{scroll-margin:90px}label.cam{display:grid;place-items:center;cursor:pointer}.cam:focus-within{outline:3px solid #fff}
 @media(max-width:699.98px){body:has(.modal.low) .app{padding-bottom:68vh}}
 @media(min-width:700px){.swipe{display:none}}
+.pbody>.tools,.pbody>.ban{margin-left:0;margin-right:0}.pbody>.tools{padding:10px 0 0}.pbody>.grp{margin:0 -16px}.ban{margin:8px 0 0}.sh,.grab{display:none}
+.form{display:grid;gap:12px;padding:4px 0}.form p{margin:0}.gap{width:14px;flex:none}.steps .addrow,.form .addrow{margin:0}
+.fl label{font-size:12px}.fl .chip{display:inline-flex;gap:6px;align-items:center;color:var(--fg)}.fl .chip .lk,.ulist .chip .lk{min-height:28px;min-width:24px;font-size:16px;text-decoration:none}.ulist{margin-bottom:4px}
+.fl input,.addrow input{font-size:16px;min-height:44px}
+.stpc{border:1px solid var(--ln);border-radius:10px;background:var(--sf2)}.stpc .fl input{background:var(--sf)}.stpb{padding:4px 14px 12px;display:grid;gap:10px}.stpc .chev{transform:none}.stpc.open .chev{transform:rotate(180deg)}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}.facts dt{color:var(--mu);font-weight:400;font-size:13px}.facts dd{margin:0}
+.ew{display:grid;gap:6px;border-top:1px solid var(--ln);padding-top:10px}.addrow.in{padding-left:22px}.rmv{min-height:44px;margin:0;white-space:nowrap}
+.tl h3{font-size:13px;color:var(--mu);margin:8px 0 4px}.prow{min-height:44px}.prow.wt{gap:12px}.prow.wt span{flex:1}.wt input{width:90px;min-height:44px;font-size:16px;text-align:right;border:1px solid var(--ln);border-radius:8px;background:var(--sf2);padding:0 10px}.wt output{width:48px;text-align:right;font-weight:600}
+.thr{margin-bottom:8px}
