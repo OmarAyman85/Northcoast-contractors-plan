@@ -47,7 +47,7 @@ docs/calendar-setup.md       what the owner of the Google account does
 
 ### Task 1: Prove it with one Gmail
 
-Nothing else starts until this passes (section 7). `calendar/proof.gs` and `calendar/appsscript.json` exist already; the owner of the Google account runs them, following the notes at the top of the file.
+The owner asked for everything to be built while they are away, so Tasks 2 to 4 are built before this has run. `install` is not run until it passes (section 7). `calendar/proof.gs` and `calendar/appsscript.json` exist already; the owner of the Google account runs them, following the notes at the top of the file.
 
 - [ ] **Step 1:** `readDatabase` says `Database: OK, N projects`.
 - [ ] **Step 2:** `shareCalendar` creates `SCAS – test` with one event and shares it. Write down what the person receives and taps, on a computer and on a phone.
@@ -97,6 +97,7 @@ The file has no imports or exports, because Apps Script has none. The test loads
   - A finished work, a work without a deadline, and a work whose unit is missing are left out.
   - A work with two contractors is in both calendars. No title holds a contractor's name.
   - A person who is switched off, or not ticked, is not in a project's `gmails`, even if their role covers every project.
+  - An active admin with a Gmail is in every project's `gmails`; a switched-off one in none.
   - The same Gmail twice in one calendar is listed once, ignoring capitals.
   - Two works with the same name on one unit have different IDs.
   - `differences` of two equal states is empty. After applying the first half of the steps, calling it again gives exactly the rest.

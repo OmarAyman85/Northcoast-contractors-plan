@@ -43,11 +43,12 @@ People should not miss a deadline because they did not open the app. Each deadli
 |---|---|---|
 | Contractor with a Gmail | `SCAS – <contractor name>` | Their unfinished works that have a deadline, in every project |
 | Person ticked on a project, with a Gmail | `SCAS – <project name>` | All unfinished works in the project that have a deadline |
+| Admin with a Gmail | Every project's `SCAS – <project name>` | The same, for every project (owner, 2026-12-16) |
 
 - Each deadline is an all-day event: work and step, unit, and project. Example: `Painting · Villa V101 · Sea Front`.
 - People can read these calendars but not change them.
 - The project calendar never shows contractor names **[call]**. One calendar is shared by people with different roles, and some roles may not see names.
-- Someone whose role covers every project gets only the projects they are ticked on **[call]**. Otherwise they would receive every calendar.
+- Someone else whose role covers every project gets only the projects they are ticked on **[call]**. Otherwise they would receive every calendar.
 
 | When this happens | The calendar |
 |---|---|
