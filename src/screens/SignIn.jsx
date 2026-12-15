@@ -10,8 +10,8 @@ const WHY = {
 for (const code of ['invalid-credential', 'wrong-password', 'user-not-found']) WHY['auth/' + code] = 'Email or password is not correct.'
 
 const FORMS = {
-  in: { hint: 'Sign in with your email and password.', button: 'Sign in' },
-  reset: { hint: 'If your email is a real one, we send it a link to choose a new password. Otherwise, ask your admin for a new password.', button: 'Send reset link' },
+  in: { title: 'Sign in', hint: 'Use the email and password your admin gave you.', button: 'Sign in' },
+  reset: { title: 'Forgot password', hint: 'If your email is a real one, we send it a link to choose a new password. Otherwise, ask your admin for a new password.', button: 'Send reset link' },
 }
 
 export default function SignIn() {
@@ -51,7 +51,7 @@ export default function SignIn() {
     setMessage('')
   }
 
-  const { hint, button } = FORMS[form]
+  const { title, hint, button } = FORMS[form]
   let body
   if (session.state === 'noAccess')
     body = (
@@ -64,7 +64,7 @@ export default function SignIn() {
   else
     body = (
       <form className="box" onSubmit={submit}>
-        <h2>SCAS Residential</h2>
+        <h2>{title}</h2>
         {session.notice && <p className="ban">{session.notice}</p>}
         <p className="sub">{hint}</p>
         <label className="fl"><span>Email</span><input className="fi" name="email" type="email" autoComplete="username" required /></label>
@@ -85,7 +85,7 @@ export default function SignIn() {
     )
   return (
     <main className="ov" id="login">
-      <img className="lbg" src={import.meta.env.BASE_URL + 'logo.png'} alt="SCAS Residential" />
+      <img className="lgo" src={import.meta.env.BASE_URL + 'logo.png'} alt="SCAS Residential" />
       {body}
     </main>
   )
