@@ -4,6 +4,7 @@ import { SessionProvider } from './data/session.jsx'
 import { useData, useSession } from './data/contexts.js'
 import { POPUPS } from './popups/index.js'
 import { OpenContext } from './popups/open.js'
+import ConfirmButton from './ui/ConfirmButton.jsx'
 import Crash from './ui/Crash.jsx'
 import Home from './screens/Home.jsx'
 import Project from './screens/Project.jsx'
@@ -31,8 +32,17 @@ export function Main() {
   )
 }
 
+const Sending = ({ onSkip }) => (
+  <div className="empty loading" role="status">
+    <p>Your access has changed. Sending your changes first…</p>
+    <p>If this takes long, check the connection.</p>
+    <ConfirmButton className="ghost" label="Continue without sending" confirmLabel="Tap again. Changes not sent yet will be lost" onConfirm={onSkip} />
+  </div>
+)
+
 function Gate() {
-  const { state, member } = useSession()
+  const { state, member, skipSending } = useSession()
+  if (state === 'sending') return <Sending onSkip={skipSending} />
   if (state === 'loading') return <p className="empty loading">Loading…</p>
   if (state !== 'ready') return <SignIn />
   return <DataProvider member={member}><Main /></DataProvider>

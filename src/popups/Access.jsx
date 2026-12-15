@@ -34,13 +34,15 @@ export default function Access({ onClose }) {
   const role = roles.find((r) => r.id === chosen) ?? roles[0]
   const locked = role.id === 'admin'
   // compared with the role as it is now: another admin may have made the same change
-  const changes = Object.fromEntries(Object.entries(edited).filter(([key, on]) => on !== (role.rules[key] === true)))
+  const changes = Object.fromEntries(Object.entries(role.id === chosen ? edited : {}).filter(([key, on]) => on !== (role.rules[key] === true)))
   const count = Object.keys(changes).length
   const rules = { ...role.rules, ...changes }
 
   const flip = (key) => {
     const next = setRule(rules, key, rules[key] !== true)
-    setEdited(Object.fromEntries(RULES.map((r) => [r.key, next[r.key] === true])))
+    // only what this tap changed: everything else stays as other admins save it
+    const tapped = RULES.filter((r) => (next[r.key] === true) !== (rules[r.key] === true)).map((r) => [r.key, next[r.key]])
+    setEdited({ ...changes, ...Object.fromEntries(tapped) })
     setError('')
   }
   const show = (id) => {

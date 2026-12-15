@@ -56,6 +56,25 @@ test('nothing changes until it is saved; rules that need each other switch toget
   expect(data.actions.saveRules).toHaveBeenCalledWith(manager, { seeContractors: false, assign: false, contractorList: false })
   expect(screen.queryByText(/not saved/)).toBeNull()
 })
+test('what another admin saves meanwhile is kept, and only my own change is sent', async () => {
+  const { user, data, rerender } = start()
+  await pick(user, 'Manager')
+  await flip(user, 'Set weights')
+  const off = { seeContractors: false, assign: false, contractorList: false }
+  const roles = data.roles.map((r) => (r.id === 'manager' ? { ...r, rules: { ...r.rules, ...off } } : r))
+  rerender(<Access onClose={() => {}} />, { ...data, roles })
+  expect(screen.getByRole('switch', { name: 'Contractor names' })).not.toBeChecked()
+  expect(screen.getByText('1 change not saved')).toBeVisible()
+  await pick(user, 'Save changes')
+  expect(data.actions.saveRules).toHaveBeenCalledWith(roles[2], { weights: false })
+})
+test('unsaved changes go when another admin removes the role', async () => {
+  const { user, data, rerender } = start()
+  await pick(user, 'Manager')
+  await flip(user, 'Set weights')
+  rerender(<Access onClose={() => {}} />, { ...data, roles: data.roles.filter((r) => r.id !== 'manager') })
+  expect(screen.queryByText(/not saved/)).toBeNull()
+})
 test('switching back by hand leaves nothing to save', async () => {
   const { user } = start()
   await pick(user, 'Manager')

@@ -27,3 +27,4 @@ Development build against the local emulators, in desktop Chrome, as the test ma
 | Data from before roles existed, opened by an admin | Roles created, assignments kept, old lists removed |
 | Project manager and supervisor sign in | Only the assigned project; the supervisor has ticks, team and notes, and no editing |
 | Supervisor is given a new role that only sees comments, while the app is open | The page reloads by itself; contractor names, chat and ticks are gone, and no contractor name is stored in the browser |
+| Manager ticks a work without a connection, is taken off the project meanwhile, connection returns | The project is removed from the browser, the page reloads, and "Not saved: marked done: Block works · BL52 · A" stays until dismissed |

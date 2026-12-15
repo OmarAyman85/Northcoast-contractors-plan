@@ -6,7 +6,6 @@ function ProjectPeople({ project }) {
   const { roles, actions, useMembers } = useData()
   const list = (useMembers() ?? []).filter((m) => m.active && m.role !== 'admin')
   const chosen = project.people ?? []
-  const toggle = (id) => actions.setPeople(project, chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id])
   return (
     <fieldset className="tl">
       <legend className="sec">Who works on this project</legend>
@@ -15,7 +14,7 @@ function ProjectPeople({ project }) {
         const everywhere = role?.rules.allProjects === true
         return (
           <label className="prow pick" key={m.id}>
-            <input type="checkbox" aria-label={m.name} checked={everywhere || chosen.includes(m.id)} disabled={everywhere} onChange={() => toggle(m.id)} />
+            <input type="checkbox" aria-label={m.name} checked={everywhere || chosen.includes(m.id)} disabled={everywhere} onChange={() => actions.setOnProject(project, m, !chosen.includes(m.id))} />
             <span dir="auto">{m.name}</span><small>{role?.name ?? 'No role'}{everywhere && ' · sees every project'}</small>
           </label>
         )

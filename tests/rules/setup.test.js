@@ -80,3 +80,14 @@ test('a role in use stays, even when only someone switched off has it', async ()
   expect(await get(db, 'roles/supervisor')).toBeUndefined()
   expect(await logged(db)).toContain('removed role Supervisor')
 })
+test('two admins choosing people at once do not undo each other', async () => {
+  const db = admin()
+  const stale = { id: 'p1', ...(await get(db, 'projects/p1')) }
+  const commits = []
+  const actions = makeActions({ db, member: me, data: () => ({}), onCommit: (c) => commits.push(c.promise) })
+  actions.setOnProject(stale, { id: people.manager, name: 'Manager' }, false)
+  actions.setOnProject(stale, { id: people.otherManager, name: 'Two' }, true)
+  await Promise.all(commits)
+  expect((await get(db, 'projects/p1')).people).toEqual([people.supervisor, people.off, people.otherManager])
+  expect(await logged(db)).toEqual(expect.arrayContaining(['took Manager off One', 'added Two to One']))
+})

@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import { onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth'
-import { clearIndexedDbPersistence, doc, onSnapshot, terminate, waitForPendingWrites } from 'firebase/firestore'
+import { clearIndexedDbPersistence, doc, getDocFromServer, onSnapshot, terminate, waitForPendingWrites } from 'firebase/firestore'
 import { auth, db } from './firebase.js'
-import { createOutbox } from './outbox.js'
+import { createOutbox, settleOutbox } from './outbox.js'
 import { SEEN } from './useAccess.js'
 import { SessionContext } from './contexts.js'
 
 const NOTICE = 'np_notice'
 const WAS_IN = 'np_was_in'
-const CLEAR = 'np_clear' // the data stored here must go; stays until that has worked
+// The data stored here must go; stays until that has worked. 'send': changes may be waiting. 'now': nothing is.
+const CLEAR = 'np_clear'
 
 // Signs out and removes the project data stored on this device
 async function leave(notice) {
@@ -25,13 +26,30 @@ async function leave(notice) {
 const clear = () => clearIndexedDbPersistence(db).then(() => localStorage.removeItem(CLEAR), () => {})
 
 // Removes the project data stored on this device and loads what the person may still see.
-// A change that did not get through is reported after the reload, from the outbox.
+// Waiting changes are sent first, for as long as it takes: only the person may give them up.
 let refreshing = false
-async function refresh() {
+let skip
+const skipped = new Promise((done) => (skip = () => done(true)))
+async function refresh(onSending) {
   if (refreshing) return
   refreshing = true
-  localStorage.setItem(CLEAR, '1') // other open tabs hear this and let go of the data too
-  await Promise.race([waitForPendingWrites(db).catch(() => {}), new Promise((done) => setTimeout(done, 5000))])
+  onSending(true)
+  localStorage.setItem(CLEAR, 'send') // other open tabs hear this and let go of the data too
+  const outbox = createOutbox(localStorage)
+  const send = async () => {
+    await auth.authStateReady()
+    await waitForPendingWrites(db).catch(() => {})
+    await new Promise((done) => setTimeout(done, 100)) // the outbox hears of each change just after
+    const missing = await settleOutbox(outbox, async (path) => (await getDocFromServer(doc(db, path))).exists())
+    return [...outbox.refused(), ...missing]
+  }
+  let lost = await Promise.race([send(), skipped])
+  if (lost === true) {
+    lost = outbox.lost()
+    outbox.list().forEach((i) => outbox.done(i.checkPath))
+  }
+  if (lost.length) sessionStorage.setItem(NOTICE, 'Not saved: ' + lost.join('; '))
+  if (localStorage.getItem(CLEAR)) localStorage.setItem(CLEAR, 'now')
   await terminate(db)
   await clear()
   location.reload()
@@ -40,6 +58,7 @@ async function refresh() {
 export function SessionProvider({ children }) {
   const [user, setUser] = useState(undefined) // undefined: not known yet
   const [member, setMember] = useState(undefined) // null: the server says there is no access
+  const [sending, setSending] = useState(false)
   const [notice] = useState(() => {
     const text = sessionStorage.getItem(NOTICE)
     sessionStorage.removeItem(NOTICE)
@@ -57,9 +76,11 @@ export function SessionProvider({ children }) {
       })
     }
     // only possible before anything reads the database
-    if (localStorage.getItem(CLEAR)) clear().then(start)
+    const asked = localStorage.getItem(CLEAR)
+    if (asked === 'send' && createOutbox(localStorage).list().length) refresh(setSending) // closed while sending
+    else if (asked) clear().then(start)
     else start()
-    const heard = (e) => e.key === CLEAR && e.newValue && refresh()
+    const heard = (e) => e.key === CLEAR && e.newValue === 'send' && refresh(setSending)
     addEventListener('storage', heard)
     return () => {
       left = true
@@ -89,7 +110,7 @@ export function SessionProvider({ children }) {
   }, [email])
 
   const state =
-    user === undefined ? 'loading' : !user ? 'signedOut' : member === undefined ? 'loading' : member ? 'ready' : 'noAccess'
+    sending ? 'sending' : user === undefined ? 'loading' : !user ? 'signedOut' : member === undefined ? 'loading' : member ? 'ready' : 'noAccess'
 
   const value = {
     state,
@@ -99,7 +120,8 @@ export function SessionProvider({ children }) {
     signIn: (mail, password) => signInWithEmailAndPassword(auth, mail, password),
     reset: (mail) => sendPasswordResetEmail(auth, mail),
     signOut: () => leave(),
-    refresh,
+    refresh: () => refresh(setSending),
+    skipSending: () => skip(),
   }
   return <SessionContext value={value}>{children}</SessionContext>
 }

@@ -25,7 +25,7 @@ vi.mock('firebase/firestore', () => {
   }
 })
 const { DataProvider } = await import('../src/data/DataProvider.jsx')
-const { useData, SessionContext } = await import('../src/data/contexts.js')
+const { useData, SessionContext, ToastContext } = await import('../src/data/contexts.js')
 const { setupAccess } = await import('../src/data/setupAccess.js')
 const { STARTING_ROLES } = await import('../src/logic/access.js')
 
@@ -43,11 +43,16 @@ const Shown = () => {
   const { projects, can } = useData()
   return <p>Open: {projects.map((p) => p.name).join()} {can.may('seeContractors') ? 'names' : 'no names'}</p>
 }
+let shownToo = null
+let notice = null
+const toast = vi.fn()
 const refresh = vi.fn()
 const signOut = vi.fn()
 const ui = (role) => (
-  <SessionContext value={{ refresh, signOut }}>
-    <DataProvider member={{ id: 'me', name: 'Me', role }}><Shown /></DataProvider>
+  <SessionContext value={{ refresh, signOut, notice }}>
+    <ToastContext value={toast}>
+    <DataProvider member={{ id: 'me', name: 'Me', role }}><Shown />{shownToo}</DataProvider>
+    </ToastContext>
   </SessionContext>
 )
 const rolesWith = (changes) => STARTING_ROLES.map((r) => (r.id === 'manager' ? { ...r, rules: { ...r.rules, ...changes } } : r))
@@ -62,6 +67,7 @@ async function start({ role = 'manager', rules, projects = [project('p')] } = {}
 beforeEach(() => {
   fake.listeners = []
   fake.server = {}
+  shownToo = notice = null
   localStorage.clear()
   vi.clearAllMocks()
 })
@@ -89,6 +95,24 @@ test('a project refused at first, because it is just being created, is asked for
   await act(() => vi.advanceTimersByTimeAsync(2100))
   await openParts('new')
   expect(screen.getByText(/Project new/)).toBeVisible()
+})
+test('the plan of a project just created stays, although the server refuses it at first', async () => {
+  const Plan = () => <p>plan {String(useData().useImage('p', 'plan'))}</p>
+  shownToo = <Plan />
+  await start()
+  vi.useFakeTimers()
+  const picture = () => act(async () => on('projects/p/images/plan').forEach((l) => l.next({ data: () => ({ data: 'PIC' }) })))
+  await picture()
+  await refuse('projects/p/images/plan')
+  expect(screen.getByText('plan PIC')).toBeVisible()
+  await act(() => vi.advanceTimersByTimeAsync(2100))
+  expect(on('projects/p/images/plan').length).toBeGreaterThan(0)
+})
+test('what was not saved before a reload is said after it, also without a role', async () => {
+  notice = 'Not saved: marked done: Painting'
+  render(ui('client'))
+  await answer('roles', STARTING_ROLES)
+  expect(toast).toHaveBeenCalledExactlyOnceWith('Not saved: marked done: Painting')
 })
 test('someone whose role is gone is told so', async () => {
   render(ui('client'))

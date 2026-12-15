@@ -26,6 +26,7 @@ export function createOutbox(storage) {
       refused.push(label)
       done(checkPath)
     },
+    refused: () => [...refused],
     /** For the goodbye message when access ends: the refusal may arrive just before it. */
     lost: () => [...refused, ...list().map((i) => i.label)],
   }

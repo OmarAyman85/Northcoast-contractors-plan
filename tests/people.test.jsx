@@ -99,9 +99,9 @@ test('an admin picks who works on the project from everyone active', async () =>
   expect(list.getByText('Project manager · sees every project')).toBeVisible()
   expect(list.getByText('Supervisor')).toBeVisible()
   await user.click(list.getByRole('checkbox', { name: 'Sam' }))
-  expect(d.actions.setPeople).toHaveBeenLastCalledWith(d.projects[0], ['mia@example.com', 'old@example.com', 'sam@example.com'])
+  expect(d.actions.setOnProject).toHaveBeenLastCalledWith(d.projects[0], members[3], true)
   await user.click(list.getByRole('checkbox', { name: 'Mia' }))
-  expect(d.actions.setPeople).toHaveBeenLastCalledWith(d.projects[0], ['old@example.com'])
+  expect(d.actions.setOnProject).toHaveBeenLastCalledWith(d.projects[0], members[1], false)
 })
 test('a manager changes only name, description and unit word', async () => {
   const useMembers = vi.fn(() => [])

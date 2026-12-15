@@ -181,8 +181,10 @@ export function makeActions({ db, member, data, onCommit }) {
       if (users.length) throw new Error('Still used by ' + users.sort().join(', '))
       await saveNow(`removed role ${role.name}`, (tx) => tx.delete(at('roles', role.id)))
     },
-    setPeople: (project, people) =>
-      save(project.id, `changed who works on ${project.name}`, (b) => b.update(at('projects', project.id), { people })),
+    // one person at a time, so two admins do not undo each other
+    setOnProject: (project, person, on) =>
+      save(project.id, on ? `added ${person.name} to ${project.name}` : `took ${person.name} off ${project.name}`, (b) =>
+        b.update(at('projects', project.id), { people: on ? arrayUnion(person.id) : arrayRemove(person.id) })),
 
     saveProject: (project, fields) =>
       save(project.id, `updated project ${fields.name ?? project.name}`, (b) => b.update(at('projects', project.id), fields)),

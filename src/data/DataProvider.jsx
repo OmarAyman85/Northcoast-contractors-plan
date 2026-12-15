@@ -15,10 +15,13 @@ const LIVE = ['units', 'works', 'trades']
 const RETRY_MS = 2000
 
 /** Keeps asking when refused: a project just added is on the screen before the server knows it. */
-function listen(target, next) {
+function listen(target, next, refused) {
   let stop
   let timer
-  const start = () => (stop = onSnapshot(target, next, () => (timer = setTimeout(start, RETRY_MS))))
+  const start = () => (stop = onSnapshot(target, next, () => {
+    refused?.()
+    timer = setTimeout(start, RETRY_MS)
+  }))
   start()
   return () => {
     clearTimeout(timer)
@@ -31,7 +34,7 @@ function useLive(key, makeQuery) {
   const [got, setGot] = useState({})
   useEffect(() => {
     if (!key) return
-    return onSnapshot(makeQuery(), (snap) => setGot({ key, list: toList(snap) }), () => setGot({ key, list: [] }))
+    return listen(makeQuery(), (snap) => setGot({ key, list: toList(snap) }), () => setGot({ key, list: [] }))
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
   return got.key === key ? got.list : undefined
 }
@@ -89,7 +92,14 @@ const Notice = ({ text, button, onClick }) => (
 /** Waits until it is known what this person may do. */
 export function DataProvider({ member, children }) {
   const { roles, sure, failed } = useRoles()
-  const { refresh, signOut } = useSession()
+  const { refresh, signOut, notice } = useSession()
+  const toast = useToast()
+  const said = useRef(false)
+  useEffect(() => {
+    if (!notice?.startsWith('Not saved') || said.current) return
+    said.current = true
+    toast(notice)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useLostAccess({ member, roles, sure, onLost: refresh })
   const admin = member.role === 'admin'
   const isSetUp = roles?.some((r) => r.id === 'admin')
@@ -219,7 +229,7 @@ function useImage(projectId, slot) {
   const [got, setGot] = useState({})
   const key = `${projectId}/${slot}`
   useEffect(
-    () => onSnapshot(doc(db, 'projects', projectId, 'images', slot), (s) => setGot({ key, data: s.data()?.data ?? null }), () => setGot({ key, data: null })),
+    () => listen(doc(db, 'projects', projectId, 'images', slot), (s) => setGot({ key, data: s.data()?.data ?? null })),
     [key], // eslint-disable-line react-hooks/exhaustive-deps
   )
   return got.key === key ? got.data : undefined
