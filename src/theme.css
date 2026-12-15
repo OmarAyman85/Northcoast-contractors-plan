@@ -162,3 +162,5 @@ body.open .app{padding-bottom:68vh}
 .urow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.urow .who{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}.urow.off .who{opacity:.6}.urow select,select.fi{min-height:44px;border:1px solid var(--ln);border-radius:8px;background:var(--sf2);color:var(--fg);padding:0 8px}
 .lk.armed{color:var(--bad)}fieldset.tl{border:0;margin:0;padding:0 0 10px;min-width:0}fieldset legend{font-size:13px;color:var(--mu);margin:8px 0 4px;float:none}.prow.pick{justify-content:flex-start;gap:12px;cursor:pointer}.pick input{width:22px;height:22px;accent-color:var(--ac)}.pick small{margin-left:auto;color:var(--mu);overflow-wrap:anywhere}
 .dplan text{font:600 14px var(--fs);fill:#fff;paint-order:stroke;stroke:#0a141c;stroke-width:3px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:10px}
+.tl .prow.pick{display:flex;margin:0;color:var(--fg);font-size:14px}

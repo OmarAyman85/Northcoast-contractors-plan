@@ -34,3 +34,13 @@ test('history names the person and the project, even a deleted one', () => {
   rerender(<History onClose={() => {}} />, makeData({ role: 'supervisor', useLog }))
   expect(screen.getByRole('dialog', { name: 'My changes' })).toBeVisible()
 })
+test('new messages keep working when the browser’s scrolling returns a promise', () => {
+  Element.prototype.scrollIntoView = () => Promise.resolve()
+  try {
+    const { rerender } = show(<Chat onClose={() => {}} />)
+    rerender(<Chat onClose={() => {}} />, makeData({ useChat: () => messages }))
+    expect(screen.getByText('hello')).toBeVisible()
+  } finally {
+    delete Element.prototype.scrollIntoView
+  }
+})

@@ -8,7 +8,7 @@ export default function Chat({ onClose }) {
   const { member, can, actions, useChat } = useData()
   const list = useChat()
   const end = useRef(null)
-  useEffect(() => end.current?.scrollIntoView?.({ block: 'end' }), [list?.length])
+  useEffect(() => void end.current?.scrollIntoView?.({ block: 'end' }), [list?.length]) // newer browsers return a promise here
   return (
     <Popup title="Team chat" onClose={onClose}>
       {list?.length === 0 && <p className="empty">No messages yet. Say hi to the team.</p>}

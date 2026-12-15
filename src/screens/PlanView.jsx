@@ -32,7 +32,7 @@ const Key = ({ items }) => (
   </div>
 )
 
-const article = (word) => (/^[aeiou]/i.test(word) ? 'an ' : 'a ') + word
+const article = (word) => (/^(?!uni)[aeiou]/i.test(word) ? 'an ' : 'a ') + word
 
 export default function PlanView({ project, onUnit, selected }) {
   const { units, works, trades, contractors, useImage } = useData()
