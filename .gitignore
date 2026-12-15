@@ -1,4 +1,7 @@
 node_modules/
-.wrangler/
 dist/
-.dev.vars
+import-data/
+*.backup.json
+.superpowers/
+*-debug.log
+.firebase/
