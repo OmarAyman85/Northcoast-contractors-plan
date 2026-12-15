@@ -42,7 +42,7 @@ export default function Home() {
           {can.admin && <button className="chip" type="button" onClick={() => open('newProject')}>+ Add project</button>}
         </div>
         {projects.length ? <p className="sub">Choose a project</p> : (
-          <p className="empty">{can.admin ? 'No projects yet. Add one, or restore a backup from the menu.' : 'No projects yet. An admin can add one.'}</p>
+          <p className="empty">{can.admin ? 'No projects yet. Add one, or restore a backup from App, at the top.' : 'No projects yet. An admin can add one.'}</p>
         )}
         <div className="pgrid">{projects.map((p, i) => <Card key={p.id} project={p} index={i} />)}</div>
       </div>

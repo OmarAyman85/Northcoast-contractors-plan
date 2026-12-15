@@ -63,9 +63,9 @@ In the GitHub repo:
 
 ## 8. Sign in and load the data
 1. Open the app and sign in with that email and password.
-2. Open **⋯ → Restore backup** and choose `import-data/start.backup.json`. Almond should show 20% and Sea Front 0%.
-3. Add everyone else in **⋯ → People**: type an email and a password for each person and give it to them. Their email does not have to be a real one.
+2. Open **App → Restore backup** and choose `import-data/start.backup.json`. Almond should show 20% and Sea Front 0%.
+3. Add everyone else in **App → People** (or **People** in the top bar on a computer): type an email and a password for each person and give it to them. Their email does not have to be a real one.
 
-Someone forgot their password? Delete their account in **Authentication → Users**, then choose **New password** next to their name in **⋯ → People**.
+Someone forgot their password? Delete their account in **Authentication → Users**, then choose **New password** next to their name in **App → People** (or **People** in the top bar on a computer).
 
 Leave sign-up turned on in Firebase. The People screen needs it, and an account alone gives no access.

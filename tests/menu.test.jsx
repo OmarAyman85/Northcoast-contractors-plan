@@ -11,12 +11,12 @@ const tap = (user) => user.click(screen.getByRole('button', { name: 'Add deadlin
 test('exports the project’s deadlines as a calendar file', async () => {
   const data = makeData()
   data.works.p[4].deadline = '2026-12-20'
-  const { user } = show(<Menu projectId="p" onClose={() => {}} />, data)
+  const { user } = show(<Menu section="project" projectId="p" onClose={() => {}} />, data)
   await tap(user)
   expect(download).toHaveBeenCalledWith('Alpha deadlines.ics', 'text/calendar', expect.stringContaining('SUMMARY:Painting · Unit 2A'))
 })
 test('says so when there is nothing to export', async () => {
-  const { user, toast } = show(<Menu projectId="p" onClose={() => {}} />)
+  const { user, toast } = show(<Menu section="project" projectId="p" onClose={() => {}} />)
   await tap(user)
   expect(download).not.toHaveBeenCalled()
   expect(toast).toHaveBeenCalledWith('No unfinished work has a deadline yet')

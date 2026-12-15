@@ -29,16 +29,16 @@ test('an empty start tells each person what to do', () => {
 })
 test('signing out with unsent changes asks first', async () => {
   const session = { signOut: vi.fn() }
-  const { user } = show(<Menu projectId="p" onClose={() => {}} />, makeData({ waiting: true }), session)
+  const { user } = show(<Menu section="account" onClose={() => {}} />, makeData({ waiting: true }), session)
   await user.click(screen.getByRole('button', { name: 'Sign out' }))
   expect(session.signOut).not.toHaveBeenCalled()
   expect(screen.getByText(/Signing out will lose them/)).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Sign out anyway' }))
   expect(session.signOut).toHaveBeenCalled()
 })
-test('a supervisor’s menu has no editing items', () => {
-  show(<Menu projectId="p" onClose={() => {}} />, makeData({ role: 'supervisor' }))
+test('a supervisor’s project menu has no editing items', () => {
+  show(<Menu section="project" projectId="p" onClose={() => {}} />, makeData({ role: 'supervisor' }))
   for (const name of [/Reset all dates/, /Weights/, /backup/i, /People/, /Delete/, /settings/])
     expect(screen.queryByRole('button', { name })).toBeNull()
-  expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Add deadlines to my calendar' })).toBeVisible()
 })

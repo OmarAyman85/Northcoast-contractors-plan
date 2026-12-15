@@ -9,7 +9,7 @@ beforeEach(() => navigate('p'))
 
 test('a project deleted by someone else closes its screens instead of crashing', async () => {
   const { user, rerender } = show(<Main />)
-  await user.click(screen.getByRole('button', { name: 'Menu' }))
+  await user.click(screen.getByRole('button', { name: 'Project' }))
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Weights' }))
   expect(screen.getByRole('dialog', { name: 'Weights' })).toBeVisible()
   rerender(<Main />, makeData({ projects: [] }))
@@ -26,6 +26,10 @@ test('the top bar stays on every screen, and only admins see History and People'
   expect(screen.getByText('Choose a project')).toBeVisible()
   rerender(<Main />, makeData({ role: 'manager' }))
   expect(links()).toEqual(['⌂ Home', '💬 Chat'])
+  expect(screen.queryByRole('button', { name: 'App' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Project' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Account' }))
+  expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible()
 })
 test('a project appears only when all its parts have arrived', () => {
   const parts = { units: { a: [], b: [] }, works: { a: [], b: [] }, trades: { a: [] } }

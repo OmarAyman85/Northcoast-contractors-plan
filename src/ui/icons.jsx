@@ -4,4 +4,6 @@ export const Check = () => <svg width="14" height="14" viewBox="0 0 14 14" {...l
 export const Cross = () => <svg width="20" height="20" viewBox="0 0 20 20" {...line}><path d="M5 5l10 10M15 5L5 15" /></svg>
 export const Back = () => <svg width="20" height="20" viewBox="0 0 20 20" {...line}><path d="M12 4l-6 6 6 6" /></svg>
 export const Chevron = () => <svg width="16" height="16" viewBox="0 0 16 16" {...line}><path d="M3 6l5 5 5-5" /></svg>
-export const Dots = () => <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8" /><circle cx="10" cy="10" r="1.8" /><circle cx="16" cy="10" r="1.8" /></svg>
+export const Building = () => <svg width="20" height="20" viewBox="0 0 20 20" {...line} strokeWidth="1.6"><path d="M4 17.5V3h8v14.5M12 8h4.5v9.5M2 17.5h16M7 6.5h2M7 10h2M7 13.5h2" /></svg>
+export const Sliders = () => <svg width="20" height="20" viewBox="0 0 20 20" {...line} strokeWidth="1.6"><path d="M3 5.5h6M13 5.5h4M3 14.5h3M10 14.5h7" /><circle cx="11" cy="5.5" r="2" /><circle cx="8" cy="14.5" r="2" /></svg>
+export const Person = () => <svg width="20" height="20" viewBox="0 0 20 20" {...line} strokeWidth="1.6"><circle cx="10" cy="6.5" r="3.5" /><path d="M3.5 17.5c.8-3.5 3.3-5 6.5-5s5.700 1.5 6.5 5" /></svg>

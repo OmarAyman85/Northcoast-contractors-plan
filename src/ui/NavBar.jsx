@@ -1,8 +1,13 @@
 import { useData } from '../data/contexts.js'
 import { useOpen } from '../popups/open.js'
 import { navigate } from './history.js'
-import { Dots } from './icons.jsx'
+import { Building, Person, Sliders } from './icons.jsx'
 import SyncBadge from './SyncBadge.jsx'
+
+function MenuButton({ text, icon, ...props }) {
+  const open = useOpen()
+  return <button className="ib mb" type="button" aria-haspopup="dialog" onClick={() => open('menu', props)}>{icon}<span>{text}</span></button>
+}
 
 /** projectId: the open project, undefined on the home screen */
 export default function NavBar({ projectId }) {
@@ -15,11 +20,13 @@ export default function NavBar({ projectId }) {
         <nav aria-label="Main">
           <button className="chip" type="button" aria-current={projectId ? undefined : 'page'} onClick={() => navigate(null)}>⌂ Home</button>
           <button className="chip" type="button" onClick={() => open('chat')}>💬 Chat</button>
-          {can.admin && <button className="chip" type="button" onClick={() => open('history')}>History</button>}
+          {can.admin && <button className="chip wide" type="button" onClick={() => open('history')}>History</button>}
           {can.admin && <button className="chip wide" type="button" onClick={() => open('people')}>People</button>}
         </nav>
         <SyncBadge online={online} waiting={waiting} />
-        <button className="ib" type="button" aria-label="Menu" onClick={() => open('menu', { projectId })}><Dots /></button>
+        {projectId && <MenuButton text="Project" icon={<Building />} section="project" projectId={projectId} />}
+        {can.admin && <MenuButton text="App" icon={<Sliders />} section="app" />}
+        <MenuButton text="Account" icon={<Person />} section="account" />
       </div>
     </header>
   )
