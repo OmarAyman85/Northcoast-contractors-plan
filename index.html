@@ -357,4 +357,23 @@ const sc=null;if(sc)for(const p in sc){D[p]=sc[p].d;S[p]=sc[p].s;mkBlock(p);buil
 projBtns();setProject('almond');setTab('plan');setTimeout(remote,10000);
 {const c=(()=>{try{return localStorage.getItem(SK.s)}catch(e){return null}})(),u=c&&USERS.find(x=>x.code===c);try{localStorage.removeItem(SK.s)}catch(e){}$('login').hidden=false}
 
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
+  import { getDatabase } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey:"AIzaSyAFWgWeE_GyvJ2Ik4bJvYMi_nUS2MFS6PU",
+    authDomain: "northcoast-contractors-plan.firebaseapp.com",
+    databaseURL: "https://northcoast-contractors-plan-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "northcoast-contractors-plan",
+    storageBucket: "northcoast-contractors-plan.firebasestorage.app",
+    messagingSenderId: "134925803255",
+    appId: "1:134925803255:web:4b5afc0d16435f74e07df2",
+    measurementId: "G-V3NTL6GL3T"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const database = getDatabase(app);
+
+  console.log("Firebase Connected Successfully!");
 </script></body></html>
