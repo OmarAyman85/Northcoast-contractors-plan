@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { Timestamp } from 'firebase/firestore'
 import { checkBackup, decodeDocs, encodeDocs } from '../src/logic/backup.js'
 
-const project = { name: 'One', description: '', unitWord: 'villa', managers: ['a@b.co'], supervisors: [], planWidth: 700, planHeight: 400 }
+const project = { name: 'One', description: '', unitWord: 'villa', people: ['a@b.co'], createdBy: 'a@b.co', planWidth: 700, planHeight: 400 }
 const docs = [
   { path: 'projects/p1', data: project },
   { path: 'projects/p1/comments/c', data: { unitId: 'u', tradeId: null, by: 'a@b.co', name: 'Ann', text: 'ملاحظة', at: Timestamp.fromMillis(1700000000123) } },
@@ -32,7 +32,7 @@ const one = (path, data) => checkBackup(file({ docs: [{ path, data }] }))
 const work = { unitId: 'u', tradeId: 't', step: '', order: 0, contractorIds: [], done: false, start: null, deadline: '2026-12-20', postponed: 0, note: '' }
 test.each([
   ['a project without a name', 'projects/p', {}],
-  ['managers that are not a list', 'projects/p', { ...project, managers: 'a' }],
+  ['people that are not a list', 'projects/p', { ...project, people: 'a' }],
   ['an unknown role', 'members/a@b.co', { uid: 'u', name: 'A', role: 'owner', active: true }],
   ['a person without an account ID', 'members/a@b.co', { name: 'A', role: 'admin', active: true }],
   ['a unit without a place on the plan', 'projects/p/units/u', { label: '1', title: '1', building: '', mock: false, pm: [], sup: [], rect: {} }],

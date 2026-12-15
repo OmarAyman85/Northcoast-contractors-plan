@@ -138,7 +138,7 @@ export function DataProvider({ member, children }) {
           )
         },
       }),
-    [member.id, member.name], // eslint-disable-line react-hooks/exhaustive-deps
+    [member.id, member.name, member.role], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   // wait for everything once; a project added later joins when it is complete, without resetting the screen

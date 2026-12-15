@@ -19,7 +19,7 @@ const words = { by: text, name: text, text, at: time }
 const FIELDS = {
   members: { uid: text, name: text, role: (x) => ['admin', 'manager', 'supervisor'].includes(x), active: flag },
   contractors: { name: text },
-  projects: { name: text, description: text, unitWord: text, managers: texts, supervisors: texts, planWidth: positive, planHeight: positive },
+  projects: { name: text, description: text, unitWord: text, people: texts, planWidth: positive, planHeight: positive },
   images: { data: text },
   units: { label: text, title: text, building: text, mock: flag, pm: texts, sup: texts, rect: (r) => isObject(r) && [r.x, r.y, r.w, r.h].every(number) },
   trades: { name: text, order: number, weight: (x) => number(x) && x >= 0 },

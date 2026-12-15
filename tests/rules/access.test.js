@@ -1,0 +1,157 @@
+// @vitest-environment node
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
+import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
+import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
+import { RULES } from '../../src/logic/access.js'
+import { dbFor, people, seed, setRole, startEnv } from './env.js'
+
+let env
+beforeAll(async () => (env = await startEnv()))
+beforeEach(() => seed(env))
+afterAll(() => env.cleanup())
+
+const me = people.manager
+const as = (who) => dbFor(env, people[who])
+const stamp = () => ({ updatedBy: me, updatedAt: serverTimestamp() })
+const words = () => ({ by: me, name: 'Manager', text: 'ok', at: serverTimestamp() })
+const blank = { unitId: 'u1', tradeId: 't1', step: '', order: 1, contractorIds: [], done: false, start: null, deadline: null, postponed: 0, note: '' }
+const change = (db, p, fields) => updateDoc(doc(db, `projects/${p}/works/w1`), { ...fields, ...stamp() })
+const project = { name: 'New', description: '', createdBy: me, people: [me] }
+
+// one real thing that each rule allows; `also`: the rule it needs
+const ROWS = [
+  ['seeContractors', 'list contractors', (db) => getDocs(collection(db, 'contractors'))],
+  ['seeComments', 'list comments', (db, p) => getDocs(collection(db, `projects/${p}/comments`))],
+  ['chat', 'read', (db) => getDocs(collection(db, 'chat'))],
+  ['chat', 'write', (db) => setDoc(doc(db, 'chat/h2'), words())],
+  ['history', 'read all', (db) => getDocs(collection(db, 'log'))],
+  ['tick', 'tick', (db, p) => change(db, p, { done: true })],
+  ['comment', 'comment', (db, p) => setDoc(doc(db, `projects/${p}/comments/m2`), { unitId: 'u1', tradeId: null, ...words() })],
+  ['works', 'add a work', (db, p) => setDoc(doc(db, `projects/${p}/works/w2`), { ...blank, ...stamp() })],
+  ['works', 'rename a step', (db, p) => change(db, p, { step: 'First fix', done: false })],
+  ['works', 'delete a work', (db, p) => deleteDoc(doc(db, `projects/${p}/works/w1`))],
+  ['works', 'add a category', (db, p) => setDoc(doc(db, `projects/${p}/trades/t2`), { name: 'Painting', weight: 1, order: 1 })],
+  ['works', 'rename a category', (db, p) => updateDoc(doc(db, `projects/${p}/trades/t1`), { name: 'Plaster' })],
+  ['assign', 'assign', (db, p) => change(db, p, { contractorIds: [] })],
+  ['contractorList', 'add a contractor', (db) => setDoc(doc(db, 'contractors/c2'), { name: 'Bob' })],
+  ['contractorList', 'rename a contractor', (db) => updateDoc(doc(db, 'contractors/c1'), { name: 'Anna' })],
+  ['dates', 'set a deadline', (db, p) => change(db, p, { deadline: '2027-01-01', postponed: 1 })],
+  ['weights', 'set a weight', (db, p) => updateDoc(doc(db, `projects/${p}/trades/t1`), { weight: 4 })],
+  ['details', 'rename the project', (db, p) => updateDoc(doc(db, 'projects', p), { name: 'Uno' })],
+  ['details', 'change a photo', (db, p) => setDoc(doc(db, `projects/${p}/images/photo1`), { data: 'y' })],
+  ['details', 'change the team', (db, p) => updateDoc(doc(db, `projects/${p}/units/u1`), { pm: ['Z'] })],
+  ['addProjects', 'create a project', (db) => setDoc(doc(db, 'projects/p3'), project)],
+  ['deleteProjects', 'delete someone’s comment', (db, p) => deleteDoc(doc(db, `projects/${p}/comments/m1`))],
+  ['deleteProjects', 'delete the plan', (db, p) => deleteDoc(doc(db, `projects/${p}/images/plan`))],
+  ['deleteProjects', 'delete the project', (db, p) => deleteDoc(doc(db, 'projects', p))],
+].map(([key, what, act]) => ({ key, what, act, rule: RULES.find((r) => r.key === key) }))
+const only = ({ key, rule }, more) => ({ ...(rule.needs && { [rule.needs]: true }), [key]: true, ...more })
+const all = Object.fromEntries(RULES.map((r) => [r.key, true]))
+
+test('every rule is tried', () => expect(new Set(ROWS.map((r) => r.key))).toEqual(new Set(RULES.map((r) => r.key).filter((k) => k !== 'allProjects'))))
+
+describe.each(ROWS)('$key: $what', (row) => {
+  // deleting a work is also part of deleting a project
+  const others = row.what === 'delete a work' ? { ...all, deleteProjects: false } : all
+  test('on', async () => {
+    await setRole(env, 'manager', only(row))
+    await assertSucceeds(row.act(as('manager'), 'p1'))
+  })
+  test('off, with every other rule on', async () => {
+    await setRole(env, 'manager', { ...others, [row.key]: false })
+    await assertFails(row.act(as('manager'), 'p1'))
+  })
+  if (!row.rule.project) return
+  test('refused on a project they are not on', async () => {
+    await setRole(env, 'manager', only(row))
+    await assertFails(row.act(as('manager'), 'p2'))
+  })
+  test('allowed there when the role covers every project', async () => {
+    await setRole(env, 'manager', only(row, { allProjects: true }))
+    await assertSucceeds(row.act(as('manager'), 'p2'))
+  })
+})
+test.each(RULES.filter((r) => r.needs).map((r) => [r.key, r.needs]))('%s does nothing without %s', async (key, needs) => {
+  await setRole(env, 'manager', { ...all, works: false, [needs]: false })
+  for (const row of ROWS.filter((r) => r.key === key)) await assertFails(row.act(as('manager'), 'p1'))
+})
+
+const PARTS = ['images', 'units', 'trades', 'works', 'comments']
+test('only assigned projects can be read', async () => {
+  await setRole(env, 'manager', { ...all, allProjects: false })
+  const db = as('manager')
+  const mine = await assertSucceeds(getDocs(query(collection(db, 'projects'), where('people', 'array-contains', me))))
+  expect(mine.docs.map((d) => d.id)).toEqual(['p1'])
+  await assertFails(getDocs(collection(db, 'projects')))
+  await assertFails(getDoc(doc(db, 'projects/p2')))
+  expect((await assertSucceeds(getDoc(doc(db, 'projects/none')))).exists()).toBe(false)
+  for (const part of PARTS) await assertFails(getDocs(collection(db, 'projects/p2', part)))
+})
+test('a role for every project reads them all', async () => {
+  await setRole(env, 'manager', { allProjects: true, seeComments: true })
+  const db = as('manager')
+  expect((await assertSucceeds(getDocs(collection(db, 'projects')))).size).toBe(2)
+  for (const part of PARTS) await assertSucceeds(getDocs(collection(db, 'projects/p2', part)))
+})
+describe('one rule cannot do another’s job', () => {
+  test.each([
+    ['tick', 'move the deadline', (db) => change(db, 'p1', { done: true, deadline: '2027-01-01' })],
+    ['works', 'tick', (db) => change(db, 'p1', { step: 'x', done: true })],
+    ['works', 'add a finished work', (db) => setDoc(doc(db, 'projects/p1/works/w2'), { ...blank, done: true, ...stamp() })],
+    ['works', 'add a work with a contractor', (db) => setDoc(doc(db, 'projects/p1/works/w2'), { ...blank, contractorIds: ['c1'], ...stamp() })],
+    ['works', 'add a work with a date', (db) => setDoc(doc(db, 'projects/p1/works/w2'), { ...blank, deadline: '2027-01-01', ...stamp() })],
+    ['works', 'add a category with a weight', (db) => setDoc(doc(db, 'projects/p1/trades/t2'), { name: 'P', weight: 5, order: 1 })],
+    ['weights', 'rename a category', (db) => updateDoc(doc(db, 'projects/p1/trades/t1'), { name: 'x', weight: 2 })],
+    ['details', 'choose people', (db) => updateDoc(doc(db, 'projects/p1'), { people: [me] })],
+    ['details', 'change who created it', (db) => updateDoc(doc(db, 'projects/p1'), { createdBy: me })],
+    ['assign', 'sign as someone else', (db) => updateDoc(doc(db, 'projects/p1/works/w1'), { contractorIds: [], updatedBy: people.admin, updatedAt: serverTimestamp() })],
+  ])('%s: %s', async (key, _, act) => {
+    await setRole(env, 'manager', only({ key, rule: RULES.find((r) => r.key === key) }))
+    await assertFails(act(as('manager')))
+  })
+})
+test('nobody raises their own access, even with every rule on', async () => {
+  await setRole(env, 'manager', { ...all, allProjects: false })
+  const db = as('manager')
+  await assertFails(updateDoc(doc(db, 'roles/manager'), { 'rules.allProjects': true }))
+  await assertFails(setDoc(doc(db, 'roles/mine'), { name: 'Mine', order: 5, rules: all }))
+  await assertFails(deleteDoc(doc(db, 'roles/supervisor')))
+  await assertFails(updateDoc(doc(db, 'members', me), { role: 'admin' }))
+  await assertFails(updateDoc(doc(db, 'projects/p2'), { people: [me] }))
+})
+test('an admin manages every role except their own', async () => {
+  const db = as('admin')
+  await assertSucceeds(setDoc(doc(db, 'roles/client'), { name: 'Client', order: 4, rules: {} }))
+  await assertSucceeds(updateDoc(doc(db, 'roles/client'), { 'rules.chat': true }))
+  await assertSucceeds(deleteDoc(doc(db, 'roles/client')))
+  await assertFails(updateDoc(doc(db, 'roles/admin'), { name: 'x' }))
+  await assertFails(deleteDoc(doc(db, 'roles/admin')))
+})
+test('a role that does not exist gives nothing', async () => {
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'members', me), { role: 'gone' }))
+  const db = as('manager')
+  for (const row of ROWS) expect([row.key, row.what, await row.act(db, 'p1').then(() => 'allowed', (e) => e.code)]).toEqual([row.key, row.what, 'permission-denied'])
+  await assertFails(getDoc(doc(db, 'projects/p1')))
+  await assertSucceeds(getDoc(doc(db, 'members', me)))
+  await assertSucceeds(getDocs(collection(db, 'roles')))
+  await assertSucceeds(getDoc(doc(db, 'log/l1')))
+})
+test('a new project names its creator and nobody else', async () => {
+  await setRole(env, 'manager', { addProjects: true })
+  const db = as('manager')
+  await assertFails(setDoc(doc(db, 'projects/p3'), { ...project, createdBy: people.admin }))
+  await assertFails(setDoc(doc(db, 'projects/p3'), { ...project, people: [me, people.supervisor] }))
+  await assertFails(setDoc(doc(db, 'projects/p3'), { ...project, people: [] }))
+})
+test('someone switched off, or without a role, sees nothing even when listed on the project', async () => {
+  const nothing = async (db) => {
+    await assertFails(getDoc(doc(db, 'projects/p1')))
+    await assertFails(getDoc(doc(db, 'projects/none')))
+    await assertFails(getDocs(query(collection(db, 'projects'), where('people', 'array-contains', people.off))))
+    for (const part of PARTS) await assertFails(getDocs(collection(db, 'projects/p1', part)))
+    await assertFails(getDocs(collection(db, 'roles')))
+  }
+  await nothing(as('off'))
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'members', people.off), { active: true, role: null }))
+  await nothing(as('off'))
+})

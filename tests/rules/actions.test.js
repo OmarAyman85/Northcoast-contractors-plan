@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { collection, doc, getDoc, getDocs, writeBatch } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, query, where, writeBatch } from 'firebase/firestore'
 import { makeActions } from '../../src/data/actions.js'
-import { dbFor, people, seed, startEnv } from './env.js'
+import { dbFor, people, seed, setRole, startEnv } from './env.js'
 
 let env
 beforeAll(async () => (env = await startEnv()))
@@ -14,17 +14,19 @@ const list = async (db, path) => (await getDocs(collection(db, path))).docs.map(
 // signs in as `who`, loads what the app would have on screen, and waits for each write
 async function open(who = 'manager', name = 'Manager') {
   const db = dbFor(env, people[who])
+  const role = who === 'admin' ? 'admin' : who === 'supervisor' ? 'supervisor' : 'manager'
+  const mine = async () => (await getDocs(query(collection(db, 'projects'), where('people', 'array-contains', people[who])))).docs.map((d) => ({ id: d.id, ...d.data() }))
   const state = {}
   const commits = []
   const load = async () => {
     const part = async (x) => ({ p1: await list(db, 'projects/p1/' + x) })
     Object.assign(state, {
-      projects: await list(db, 'projects'), contractors: await list(db, 'contractors'),
+      projects: role === 'admin' ? await list(db, 'projects') : await mine(), contractors: await list(db, 'contractors'),
       units: await part('units'), works: await part('works'), trades: await part('trades'),
     })
   }
   await load()
-  const actions = makeActions({ db, member: { id: people[who], name }, data: () => state, onCommit: (c) => commits.push(c) })
+  const actions = makeActions({ db, member: { id: people[who], name, role }, data: () => state, onCommit: (c) => commits.push(c) })
   const settle = async () => { await Promise.all(commits.map((c) => c.promise)); await load() }
   const row = () => ({ tradeId: 't1', name: 'Plastering', steps: state.works.p1.filter((w) => w.tradeId === 't1'), hasSteps: state.works.p1.some((w) => w.step) })
   return { db, state, actions, commits, settle, row, unit: state.units.p1[0] }
@@ -141,7 +143,7 @@ test('deleting a project removes everything in it', async () => {
     }
   })
   const s = await open('admin', 'Admin')
-  await s.actions.deleteProject(s.state.projects[0])
+  await s.actions.deleteProject(s.state.projects.find((p) => p.id === 'p1'))
   for (const part of ['images', 'units', 'trades', 'works', 'comments']) expect(await list(s.db, 'projects/p1/' + part)).toEqual([])
   expect((await getDoc(doc(s.db, 'projects/p1'))).exists()).toBe(false)
   expect((await list(s.db, 'log')).map((l) => l.text)).toContain('deleted project One')
@@ -163,4 +165,43 @@ test('clearing a deadline starts the postponed count again', async () => {
   s.actions.setDeadline('p1', s.state.works.p1[0], null)
   await s.settle()
   expect(s.state.works.p1[0]).toMatchObject({ deadline: null, postponed: 0 })
+})
+
+const everyWork = { unitId: 'u1', tradeId: 't1', step: '', order: 0, contractorIds: [], done: false, start: null, deadline: '2026-12-20', postponed: 0, note: '' }
+test('someone allowed to add projects creates a large one, with themselves on it', async () => {
+  await setRole(env, 'manager', { addProjects: true })
+  const db = dbFor(env, people.manager)
+  const commits = []
+  const actions = makeActions({ db, member: { id: people.manager, name: 'Manager', role: 'manager' }, data: () => ({ trades: {}, works: {}, units: {} }), onCommit: (c) => commits.push(c.promise) })
+  const units = Array.from({ length: 100 }, (_, i) => ({ label: 'V' + i, rect: { x: 0, y: 0, w: 9, h: 9 } }))
+  const id = actions.createProject({
+    project: { name: 'Big', description: '', unitWord: 'villa', planWidth: 700, planHeight: 300 },
+    image: 'data:x', units, tradeNames: ['A', 'B', 'C', 'D', 'E'],
+  })
+  await Promise.all(commits)
+  expect((await getDoc(doc(db, 'projects', id))).data()).toMatchObject({ createdBy: people.manager, people: [people.manager] })
+  expect(await list(db, `projects/${id}/works`)).toHaveLength(500)
+  expect(await list(db, `projects/${id}/units`)).toHaveLength(100)
+})
+test('dates of 400 works are cleared in one write', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const b = writeBatch(ctx.firestore())
+    for (let i = 0; i < 400; i++) b.set(doc(ctx.firestore(), 'projects/p1/works/x' + i), everyWork)
+    await b.commit()
+  })
+  await setRole(env, 'manager', { dates: true, seeContractors: true })
+  const s = await open()
+  s.actions.clearDates('p1', s.state.works.p1)
+  await s.settle()
+  expect(s.commits).toHaveLength(1)
+  expect(s.state.works.p1.filter((w) => w.deadline)).toEqual([])
+})
+test('someone allowed to delete projects removes everything, other people’s comments too', async () => {
+  await setRole(env, 'manager', { deleteProjects: true, seeComments: true, seeContractors: true })
+  const s = await open()
+  await s.actions.deleteProject(s.state.projects[0])
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    for (const part of ['images', 'units', 'trades', 'works', 'comments']) expect(await list(ctx.firestore(), 'projects/p1/' + part)).toEqual([])
+    expect((await getDoc(doc(ctx.firestore(), 'projects/p1'))).exists()).toBe(false)
+  })
 })

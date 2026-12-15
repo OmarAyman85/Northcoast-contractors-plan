@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import { doc, setDoc, Timestamp } from 'firebase/firestore'
+import { STARTING_ROLES } from '../../src/logic/access.js'
 
 export const people = {
   admin: 'admin@example.com',
@@ -22,6 +23,11 @@ export const dbFor = (env, email, token = {}) =>
 
 export const past = Timestamp.fromMillis(1700000000000)
 
+/** Replaces the rules of one role. */
+export const setRole = (env, id, rules) =>
+  env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'roles', id), { name: id, order: 9, rules }))
+
+/** p1 has the manager and supervisor on it, p2 the same content and nobody. */
 export async function seed(env) {
   await env.clearFirestore()
   await env.withSecurityRulesDisabled(async (ctx) => {
@@ -34,19 +40,22 @@ export async function seed(env) {
     await member(people.supervisor, 'Super', 'supervisor')
     await member(people.otherSupervisor, 'Super2', 'supervisor')
     await member(people.off, 'Off', 'manager', false)
+    for (const { id, ...role } of STARTING_ROLES) await put('roles/' + id, role)
     await put('contractors/c1', { name: 'Ann' })
-    await put('projects/p1', {
-      name: 'One', description: '', unitWord: 'villa', planWidth: 700, planHeight: 400,
-      managers: [people.manager, people.off], supervisors: [people.supervisor],
-    })
-    await put('projects/p1/images/plan', { data: 'x' })
-    await put('projects/p1/units/u1', { label: '1A', building: '', title: '1A', rect: { x: 0, y: 0, w: 9, h: 9 }, mock: false, pm: [], sup: [] })
-    await put('projects/p1/trades/t1', { name: 'Plastering', weight: 1, order: 0 })
-    await put('projects/p1/works/w1', {
-      unitId: 'u1', tradeId: 't1', step: '', order: 0, contractorIds: ['c1'], done: false, start: null,
-      deadline: '2026-12-20', postponed: 0, note: '', updatedBy: people.admin, updatedAt: past,
-    })
-    await put('projects/p1/comments/m1', { unitId: 'u1', tradeId: null, by: people.supervisor, name: 'Super', text: 'hi', at: past })
+    for (const [p, on] of [['p1', [people.manager, people.supervisor, people.off]], ['p2', []]]) {
+      await put(`projects/${p}`, {
+        name: 'One', description: '', unitWord: 'villa', planWidth: 700, planHeight: 400,
+        people: on, createdBy: people.admin,
+      })
+      await put(`projects/${p}/images/plan`, { data: 'x' })
+      await put(`projects/${p}/units/u1`, { label: '1A', building: '', title: '1A', rect: { x: 0, y: 0, w: 9, h: 9 }, mock: false, pm: [], sup: [] })
+      await put(`projects/${p}/trades/t1`, { name: 'Plastering', weight: 1, order: 0 })
+      await put(`projects/${p}/works/w1`, {
+        unitId: 'u1', tradeId: 't1', step: '', order: 0, contractorIds: ['c1'], done: false, start: null,
+        deadline: '2026-12-20', postponed: 0, note: '', updatedBy: people.admin, updatedAt: past,
+      })
+      await put(`projects/${p}/comments/m1`, { unitId: 'u1', tradeId: null, by: people.supervisor, name: 'Super', text: 'hi', at: past })
+    }
     await put('log/l1', { projectId: 'p1', by: people.manager, name: 'Manager', text: 'did', at: past })
     await put('chat/h1', { by: people.manager, name: 'Manager', text: 'hello', at: past })
   })

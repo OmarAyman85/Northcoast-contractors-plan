@@ -1,16 +1,54 @@
 rules_version = '2';
+// What each role may do is data: roles/{id}.rules, edited in the app. The keys are listed in src/logic/access.js.
 service cloud.firestore {
   match /databases/{db}/documents {
     function email() { return request.auth.token.email.lower(); }
-    function mePath() { return /databases/$(db)/documents/members/$(email()); }
-    function me() { return get(mePath()).data; }
+    function me() { return get(/databases/$(db)/documents/members/$(email())).data; }
     // Anyone can register any email, so the entry names the one account the admin created for it.
-    function active() { return request.auth != null && exists(mePath()) && me().active == true && me().uid == request.auth.uid; }
-    function admin() { return active() && me().role == 'admin'; }
-    function project(p) { return get(/databases/$(db)/documents/projects/$(p)).data; }
-    function manages(p) { return active() && me().role == 'manager' && email() in project(p).managers; }
-    function supervises(p) { return active() && me().role == 'supervisor' && email() in project(p).supervisors; }
+    // Nobody signed in, no entry or no role document is an error here, which refuses the request.
+    // Firestore stops at 1,000 checks per request: look things up once, and put cheap tests first.
+    function role() {
+      let m = me();
+      return m.active == true && m.uid == request.auth.uid ? m.role : null;
+    }
+    function active() { return role() != null; }
+    function admin() { return role() == 'admin'; }
+    function rules() {
+      let id = role();
+      return id != null ? get(/databases/$(db)/documents/roles/$(id)).data.rules : null;
+    }
+    // both rules are on; a missing one means no
+    function both(rule, needs) {
+      let r = rules();
+      return r.get(rule, false) == true && r.get(needs, false) == true;
+    }
+    function has(rule) { return both(rule, rule); }
+    function projectOf(p) { return get(/databases/$(db)/documents/projects/$(p)).data; }
+    function bothOn(rule, needs, project) {
+      let r = rules();
+      return r.get(rule, false) == true && r.get(needs, false) == true
+        && (r.get('allProjects', false) == true || email() in project.get('people', []));
+    }
+    function hasOn(rule, project) { return bothOn(rule, rule, project); }
+    // "error || true" is true, so first make sure there is a role at all
+    function sees(project) {
+      let r = rules();
+      return r is map && (r.get('allProjects', false) == true || email() in project.get('people', []));
+    }
+    // filling a project they just added; it may be part of the same write
+    function creating(p) {
+      let project = getAfter(/databases/$(db)/documents/projects/$(p)).data;
+      return project.createdBy == email() && email() in project.people && has('addProjects');
+    }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    // a change to a work: only these fields, signed by yourself
+    function onlyChanges(fields) {
+      return changed().hasOnly(fields.concat(['updatedBy', 'updatedAt'])) && request.resource.data.updatedBy == email();
+    }
+    function blankWork() {
+      let w = request.resource.data;
+      return w.done == false && w.contractorIds == [] && w.start == null && w.deadline == null && w.postponed == 0 && w.updatedBy == email();
+    }
     // words are written as yourself, now, and never edited afterwards
     function asMyself() {
       return request.resource.data.by == email()
@@ -25,42 +63,80 @@ service cloud.firestore {
     match /members/{id} {
       allow get: if request.auth != null && ((id == email() && (resource == null || resource.data.uid == request.auth.uid)) || admin());
       allow list: if admin();
-      allow write: if admin() && id != email();
+      allow write: if id != email() && admin();
+    }
+    match /roles/{id} {
+      allow read: if active();
+      allow create: if admin();
+      // roles/admin marks that setup has run; an admin's rights do not come from it
+      allow update, delete: if id != 'admin' && admin();
     }
     match /contractors/{id} {
-      allow read: if active();
-      allow create, update: if active() && me().role in ['admin', 'manager'];
+      allow read: if admin() || has('seeContractors');
+      allow create, update: if admin() || both('contractorList', 'seeContractors');
     }
     match /projects/{p} {
-      allow read: if active();
-      allow create, delete: if admin();
-      allow update: if admin() || (manages(p) && !changed().hasAny(['managers', 'supervisors']));
+      // missing is an answer too: it tells a deleted project from one that is no longer yours
+      allow get: if (resource == null && active()) || admin() || sees(resource.data);
+      allow list: if admin() || sees(resource.data);
+      allow create: if admin()
+        || (request.resource.data.createdBy == email() && request.resource.data.people == [email()] && has('addProjects'));
+      allow update: if admin()
+        || (!changed().hasAny(['people', 'createdBy']) && hasOn('details', resource.data));
+      allow delete: if admin() || bothOn('deleteProjects', 'seeComments', resource.data);
 
-      match /images/{id} { allow read: if active(); allow write: if admin() || manages(p); }
-      match /units/{id} { allow read: if active(); allow write: if admin() || manages(p); }
-      match /trades/{id} { allow read: if active(); allow write: if admin() || manages(p); }
+      // everything below goes when the project is deleted
+      match /{part}/{id} {
+        allow delete: if part in ['images', 'units', 'trades', 'works', 'comments']
+          && (admin() || bothOn('deleteProjects', 'seeComments', projectOf(p)));
+      }
+      match /images/{id} {
+        allow read: if admin() || sees(projectOf(p));
+        allow create, update: if admin() || hasOn('details', projectOf(p));
+        allow create: if creating(p);
+      }
+      match /units/{id} {
+        allow read: if admin() || sees(projectOf(p));
+        allow create: if admin() || creating(p);
+        allow update: if admin() || hasOn('details', projectOf(p));
+      }
+      match /trades/{id} {
+        allow read: if admin() || sees(projectOf(p));
+        allow create: if admin();
+        allow create: if request.resource.data.weight == 1 && hasOn('works', projectOf(p));
+        allow create: if request.resource.data.weight == 1 && creating(p);
+        allow update: if admin()
+          || (changed().hasOnly(['name']) && hasOn('works', projectOf(p)))
+          || (changed().hasOnly(['weight']) && hasOn('weights', projectOf(p)));
+      }
       match /works/{id} {
-        allow read: if active();
-        allow create, delete: if admin() || manages(p);
-        allow update: if admin() || manages(p)
-          || (supervises(p) && changed().hasOnly(['done', 'updatedBy', 'updatedAt'])
-              && request.resource.data.updatedBy == email());
+        allow read: if admin() || sees(projectOf(p));
+        allow create: if admin();
+        allow create: if blankWork() && hasOn('works', projectOf(p));
+        allow create: if blankWork() && creating(p);
+        allow update: if admin()
+          || (onlyChanges(['done']) && hasOn('tick', projectOf(p)))
+          || (onlyChanges(['contractorIds']) && bothOn('assign', 'seeContractors', projectOf(p)))
+          || (onlyChanges(['start', 'deadline', 'postponed']) && hasOn('dates', projectOf(p)))
+          || (onlyChanges(['step', 'order', 'done']) && request.resource.data.done == false && hasOn('works', projectOf(p)));
+        allow delete: if hasOn('works', projectOf(p));
       }
       match /comments/{id} {
-        allow read: if active();
-        allow create: if admin() || ((manages(p) || supervises(p)) && asMyself());
-        allow delete: if admin() || (active() && mine());
+        allow read: if admin() || hasOn('seeComments', projectOf(p));
+        allow create: if admin() || (asMyself() && bothOn('comment', 'seeComments', projectOf(p)));
+        allow delete: if mine() && hasOn('seeComments', projectOf(p));
       }
     }
     match /log/{id} {
-      allow get: if active() && (resource == null || mine() || admin());
-      allow list: if active() && (mine() || admin());
-      allow create: if admin() || (active() && asMyself());
+      allow get: if (resource == null || mine()) && active();
+      allow list: if mine() && active();
+      allow read: if admin() || has('history');
+      allow create: if admin() || (asMyself() && active());
     }
     match /chat/{id} {
-      allow read: if active();
-      allow create: if admin() || (active() && asMyself());
-      allow delete: if admin() || (active() && mine());
+      allow read: if admin() || has('chat');
+      allow create: if admin() || (asMyself() && has('chat'));
+      allow delete: if admin() || (mine() && has('chat'));
     }
   }
 }

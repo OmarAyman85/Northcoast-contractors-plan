@@ -151,7 +151,7 @@ export function makeActions({ db, member, data, onCommit }) {
     createProject({ project, image, units, tradeNames }) {
       const ref = doc(collection(db, 'projects'))
       const sets = [
-        [ref, { managers: [], supervisors: [], ...project }],
+        [ref, { createdBy: member.id, people: member.role === 'admin' ? [] : [member.id], ...project }],
         [inside(ref.id, 'images', 'plan'), { data: image, updatedAt: serverTimestamp() }],
       ]
       const trades = tradeNames.map((name, order) => [inside(ref.id, 'trades'), { name, weight: 1, order }])
