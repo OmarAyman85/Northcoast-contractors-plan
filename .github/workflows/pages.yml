@@ -21,6 +21,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
+      - name: Check that the Firebase settings are there
+        run: for k in API_KEY AUTH_DOMAIN PROJECT_ID APP_ID; do grep -q "^VITE_FIREBASE_$k=." .env || { echo "VITE_FIREBASE_$k is missing in .env"; exit 1; }; done
       - run: npm ci
       - run: npm test
       - run: npm run test:rules

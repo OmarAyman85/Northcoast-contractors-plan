@@ -1,4 +1,4 @@
-const escape = (text) => text.replace(/[\;,]/g, '\\$&').replace(/\r?\n/g, '\\n')
+const escape = (text) => text.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n')
 const compact = (iso) => iso.replaceAll('-', '')
 const bytes = (text) => new TextEncoder().encode(text).length
 

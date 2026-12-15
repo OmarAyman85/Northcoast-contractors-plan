@@ -23,7 +23,7 @@ export default function DeleteProject({ projectId, onClose }) {
     }
   }
   return (
-    <Popup title="Delete project" subtitle={project.name} onClose={onClose}>
+    <Popup title="Delete project" subtitle={project.name} onClose={busy ? () => false : onClose}>
       <div className="form">
         <p>This removes {project.name} for everyone, with its plan, {counts}, and all comments. It cannot be undone, except by restoring a backup.</p>
         <button className="ghost" type="button" disabled={busy} onClick={() => open('backup')}>Download backup first</button>

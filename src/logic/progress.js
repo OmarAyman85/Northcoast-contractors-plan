@@ -35,6 +35,9 @@ export function unitProgress(rows) {
   return total ? rows.reduce((sum, r) => sum + r.weight * r.share, 0) / total : 0
 }
 
+/** 100 only when everything is done */
+export const percentOf = (share) => (share < 1 ? Math.min(99, Math.round(share * 100)) : 100)
+
 export function projectProgress(units, works, trades, today) {
   if (!units.length) return 0
   return units.reduce((sum, u) => sum + unitProgress(buildRows(works, trades, u.id, today)), 0) / units.length

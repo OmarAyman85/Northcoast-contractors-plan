@@ -102,12 +102,16 @@ describe('deadline field', () => {
     await openWork(s.user, 'Block works')
     return { ...s, input: screen.getByLabelText('Deadline') }
   }
-  test('typing a date saves once, when it is complete', async () => {
+  test('a date is saved once, when the field is left, so a picker passing over other dates postpones nothing', async () => {
     const { data, input } = await field()
     vi.useFakeTimers()
-    for (const value of ['0002-12-20', '0020-12-20', '0202-12-20', '2026-12-20']) fireEvent.change(input, { target: { value } })
-    act(() => vi.advanceTimersByTime(1500))
+    for (const value of ['0202-12-20', '2027-12-05', '2026-12-05', '2026-12-20']) {
+      fireEvent.change(input, { target: { value } })
+      act(() => vi.advanceTimersByTime(5000))
+    }
     vi.useRealTimers()
+    expect(data.actions.setDeadline).not.toHaveBeenCalled()
+    fireEvent.blur(input)
     expect(data.actions.setDeadline.mock.calls).toEqual([['p', data.works.p[0], '2026-12-20']])
   })
   test('closing the popup right after choosing a date still saves it', async () => {

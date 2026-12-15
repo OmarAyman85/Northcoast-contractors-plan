@@ -4,6 +4,7 @@ import { SessionProvider } from './data/session.jsx'
 import { useData, useSession } from './data/contexts.js'
 import { POPUPS } from './popups/index.js'
 import { OpenContext } from './popups/open.js'
+import Crash from './ui/Crash.jsx'
 import Home from './screens/Home.jsx'
 import Project from './screens/Project.jsx'
 import SignIn from './screens/SignIn.jsx'
@@ -39,7 +40,7 @@ export default function App() {
     <SessionProvider>
       <Toasts>
         <Update />
-        <Gate />
+        <Crash><Gate /></Crash>
       </Toasts>
     </SessionProvider>
   )

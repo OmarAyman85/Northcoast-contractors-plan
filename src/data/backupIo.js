@@ -1,6 +1,7 @@
 import { collection, doc, getDocsFromServer, writeBatch } from 'firebase/firestore'
 import { decodeDocs, encodeDocs } from '../logic/backup.js'
 import { PARTS } from './actions.js'
+import { whileOnline } from './online.js'
 
 const MAX_DOCS = 450
 const MAX_BYTES = 5_000_000 // Firestore accepts 10 MB in one request
@@ -48,7 +49,7 @@ export async function restoreAll(db, backup, myEmail, onProgress) {
   for (const list of batches(docs)) {
     const batch = writeBatch(db)
     list.forEach((d) => batch.set(doc(db, d.path), d.data))
-    await batch.commit()
+    await whileOnline(() => batch.commit())
     written += list.length
     onProgress(written, docs.length)
   }

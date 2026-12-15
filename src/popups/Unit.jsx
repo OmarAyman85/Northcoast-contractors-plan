@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useData } from '../data/contexts.js'
 import { todayIso } from '../logic/dates.js'
-import { buildRows, unitFlags, unitProgress } from '../logic/progress.js'
+import { buildRows, percentOf, unitFlags, unitProgress } from '../logic/progress.js'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
 import { Chevron } from '../ui/icons.jsx'
 import Popup from '../ui/Popup.jsx'
@@ -28,7 +28,7 @@ export default function Unit({ projectId, unitId, onClose }) {
   const today = todayIso()
   const rows = buildRows(works[p], trades[p], unitId, today)
   const flags = unitFlags(rows, today)
-  const percent = Math.round(unitProgress(rows) * 100)
+  const percent = percentOf(unitProgress(rows))
   const notes = comments.filter((c) => !c.tradeId)
   const on = (tradeId) => comments.filter((c) => c.tradeId === tradeId)
   const close = () => setInner(null)

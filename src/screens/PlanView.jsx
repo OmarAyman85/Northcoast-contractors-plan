@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useData } from '../data/contexts.js'
 import { mainContractor } from '../logic/contractors.js'
 import { todayIso } from '../logic/dates.js'
-import { buildRows, unitFlags, unitProgress } from '../logic/progress.js'
+import { buildRows, percentOf, unitFlags, unitProgress } from '../logic/progress.js'
 
 const BANDS = ['#dfe8ee', '#a9c9df', '#2f77a8', '#1d5f8e']
 const PEOPLE = ['#2f66c9', '#e08a1e', '#1f9a8f', '#a8478c', '#5b9a2f', '#c2453d']
@@ -16,7 +16,7 @@ export function fillFor(rows, { trade, mode, contractors, mains }) {
     const name = contractors.find((c) => c.id === row.contractorIds[0])?.name
     return name ? { color: ACTIVE, label: name.split(' ')[0] } : { color: OPEN, label: '—' }
   }
-  const percent = Math.round(unitProgress(rows) * 100)
+  const percent = percentOf(unitProgress(rows))
   const label = percent + '%'
   if (mode === 'contractor') {
     const main = mains.indexOf(mainContractor(rows, contractors))
@@ -93,7 +93,7 @@ export default function PlanView({ project, onUnit, selected }) {
                   className={'lot' + (selected === unit.id ? ' sel' : '')}
                   role="button"
                   tabIndex={0}
-                  aria-label={`${unit.title}, ${Math.round(unitProgress(rows) * 100)} percent done${marked ? ', late or problem' : ''}`}
+                  aria-label={`${unit.title}, ${percentOf(unitProgress(rows))} percent done${marked ? ', late or problem' : ''}`}
                   onClick={open}
                   onKeyDown={(e) => {
                     if (e.key !== 'Enter' && e.key !== ' ') return

@@ -17,12 +17,18 @@ addEventListener('popstate', () => {
     return
   }
   const top = layers.pop()
-  if (top) return top.close()
+  if (top) {
+    if (top.close() === false) { // busy: it stays, so it needs its entry back
+      layers.push(top)
+      history.pushState({ layer: layers.length }, '', wanted || location.pathname + location.search)
+    }
+    return
+  }
   wanted = location.hash
   tell()
 })
 
-/** Call when a popup opens; the returned function must run when it is gone. */
+/** Call when a popup opens; `close` returns false to refuse. The returned function must run when it is gone. */
 export function openLayer(close) {
   const layer = { close }
   layers.push(layer)

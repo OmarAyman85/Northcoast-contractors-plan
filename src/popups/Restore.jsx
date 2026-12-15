@@ -28,15 +28,15 @@ export default function Restore({ onClose }) {
       setResult(await restoreAll(db, backup, member.id, (...now) => setProgress(now)))
       setBackup(null)
     } catch {
-      setError('The restore stopped before the end. Check the connection and run it again with the same file.')
+      setError('The restore stopped before the end. Check the connection, then run it again with the same file.')
     }
     setProgress(null)
   }
   const date = backup && new Date(backup.exportedAt)
   return (
-    <Popup title="Restore backup" onClose={progress ? () => {} : onClose}>
+    <Popup title="Restore backup" onClose={progress ? () => false : onClose}>
       <div className="form">
-        <p>Everything in the file replaces the current version, including people's roles. Things added after the backup stay, and your own access does not change.</p>
+        <p>Everything in the file replaces the current version, including people's roles and anyone switched off since then. Things added after the backup stay, and your own access does not change.</p>
         {!progress && <label className="fl"><span>Backup file</span><input className="fi" type="file" accept=".json,application/json" onChange={choose} /></label>}
         {error && <p className="err" role="alert">{error}</p>}
         {backup && !progress && (

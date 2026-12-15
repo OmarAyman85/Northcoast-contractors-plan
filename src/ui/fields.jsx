@@ -22,26 +22,15 @@ export function SavedInput({ value, onSave, ...rest }) {
 
 const realDate = (text) => text >= '2000-01-01'
 
-/** onSave receives YYYY-MM-DD or null. While someone types, browsers report half-finished years and empty dates; those are not saved. */
+/** onSave receives YYYY-MM-DD or null, once the field is left: pickers pass over other dates on the way, and a later one would count as postponed. */
 export function DateInput({ label, value, onSave }) {
   const id = useId()
-  const timer = useRef()
   const { shown, setDraft, commit } = useDraft(value ?? '', (text) => (text === '' || realDate(text)) && onSave(text || null))
-  const change = (e) => {
-    setDraft(e.target.value)
-    clearTimeout(timer.current)
-    if (realDate(e.target.value)) timer.current = setTimeout(commit, 1000)
-  }
-  useEffect(() => () => clearTimeout(timer.current), [])
-  const leave = (e) => {
-    clearTimeout(timer.current)
-    if (e.target.validity.badInput) setDraft(null)
-    else commit()
-  }
+  const leave = (e) => (e.target.validity.badInput ? setDraft(null) : commit())
   return (
     <label className="fl" htmlFor={id}>
       <span>{label}</span>
-      <input id={id} type="date" value={shown} onChange={change} onBlur={leave} />
+      <input id={id} type="date" value={shown} onChange={(e) => setDraft(e.target.value)} onBlur={leave} />
     </label>
   )
 }

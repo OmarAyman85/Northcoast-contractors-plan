@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { toIcs } from '../src/logic/ics.js'
 import { work } from './helpers.jsx'
 
-const project = { id: 'p', name: 'Alpha' }
+const project = { id: 'p', name: 'Al\\pha' }
 const units = [{ id: 'u', title: 'BL1; A' }]
 const trades = [{ id: 't', name: 'Plaster, walls' }]
 const contractors = [{ id: 'c', name: 'Ann\nLee' }]
@@ -18,7 +18,7 @@ test('one all-day event for each unfinished work with a deadline', () => {
   expect(text.match(/BEGIN:VEVENT/g)).toHaveLength(1)
   expect(text).toContain('DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101\r\n')
   expect(text).toContain('SUMMARY:Plaster\\, walls – Final · BL1\\; A\r\n')
-  expect(text).toContain('DESCRIPTION:Alpha\\nContractor: Ann\\nLee\r\n')
+  expect(text).toContain('DESCRIPTION:Al\\\\pha\\nContractor: Ann\\nLee\r\n')
   expect(text.startsWith('BEGIN:VCALENDAR\r\nVERSION:2.0\r\n')).toBe(true)
   expect(text.endsWith('END:VCALENDAR\r\n')).toBe(true)
 })

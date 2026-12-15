@@ -1,12 +1,10 @@
 import { useData } from '../data/contexts.js'
 import { todayIso } from '../logic/dates.js'
-import { buildRows, projectProgress, unitFlags } from '../logic/progress.js'
+import { buildRows, percentOf, projectProgress, unitFlags } from '../logic/progress.js'
 import { useOpen } from '../popups/open.js'
 import { navigate } from '../ui/history.js'
 import { Dots } from '../ui/icons.jsx'
 import SyncBadge from '../ui/SyncBadge.jsx'
-
-export const percent = (x) => Math.round(x * 100) + '%'
 
 function Card({ project, index }) {
   const { units, works, trades, useImage } = useData()
@@ -14,7 +12,7 @@ function Card({ project, index }) {
   const cover = useImage(id, 'cover')
   const plan = useImage(id, 'plan')
   const today = todayIso()
-  const done = percent(projectProgress(units[id], works[id], trades[id], today))
+  const done = percentOf(projectProgress(units[id], works[id], trades[id], today)) + '%'
   const late = units[id].reduce((n, u) => n + unitFlags(buildRows(works[id], trades[id], u.id, today), today).late, 0)
   const count = units[id].length
   return (

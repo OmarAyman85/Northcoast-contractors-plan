@@ -6,7 +6,7 @@ import { createOutbox, settleOutbox } from './outbox.js'
 import { DataContext, useData, useToast } from './contexts.js'
 
 const toList = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))
-const byName = (a, b) => a.name.localeCompare(b.name)
+const byName = (a, b) => (a.name ?? '').localeCompare(b.name ?? '')
 const outbox = createOutbox(localStorage)
 const LIVE = ['units', 'works', 'trades']
 
@@ -51,6 +51,25 @@ const permissions = (member, projects) => {
   return { admin, edit, tick, comment: tick, contractors: admin || member.role === 'manager' }
 }
 
+/** Whether the server is really answering, which a Wi-Fi connection alone does not say. null: not known yet. */
+function useServer() {
+  const [answers, setAnswers] = useState(null)
+  useEffect(() => {
+    const timer = setTimeout(() => setAnswers((old) => old ?? false), 10_000)
+    const stop = onSnapshot(
+      collection(db, 'projects'),
+      { includeMetadataChanges: true },
+      (snap) => setAnswers((old) => (snap.metadata.fromCache ? old && false : true)),
+      () => {},
+    )
+    return () => {
+      clearTimeout(timer)
+      stop()
+    }
+  }, [])
+  return answers
+}
+
 export const readyProjects = (projects, parts) => projects.filter(({ id }) => LIVE.every((part) => parts[part][id]))
 
 export function DataProvider({ member, children }) {
@@ -59,7 +78,9 @@ export function DataProvider({ member, children }) {
   const contractors = useLive('contractors', () => collection(db, 'contractors'))
   const ids = (projects ?? []).map((p) => p.id)
   const parts = useProjectParts(ids)
-  const [online, setOnline] = useState(navigator.onLine)
+  const [network, setNetwork] = useState(navigator.onLine)
+  const server = useServer()
+  const online = network && server
   const [waiting, setWaiting] = useState(true)
   const round = useRef(0)
   const current = useRef(null)
@@ -71,7 +92,7 @@ export function DataProvider({ member, children }) {
   }).current
 
   useEffect(() => {
-    const update = () => setOnline(navigator.onLine)
+    const update = () => setNetwork(navigator.onLine)
     addEventListener('online', update)
     addEventListener('offline', update)
     return () => {
@@ -80,14 +101,23 @@ export function DataProvider({ member, children }) {
     }
   }, [])
 
-  // changes left from the last time the app was open
+  // changes left from the last time the app was open; tried again whenever the connection returns
+  const left = useRef(null)
+  left.current ??= { items: outbox.list(), busy: false }
+  useEffect(() => void settle(), []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const left = outbox.list()
-    settle()
+    const job = left.current
+    if (!online || job.busy || !job.items.length) return
+    job.busy = true
     waitForPendingWrites(db)
-      .then(() => settleOutbox(outbox, async (path) => (await getDocFromServer(doc(db, path))).exists(), left))
+      .then(() => settleOutbox(outbox, async (path) => (await getDocFromServer(doc(db, path))).exists(), job.items))
       .then((refused) => refused.forEach((label) => toast(`Not saved: ${label}`)), () => {})
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+      .finally(() => {
+        const still = new Set(outbox.list().map((i) => i.checkPath))
+        job.items = job.items.filter((i) => still.has(i.checkPath))
+        job.busy = false
+      })
+  }, [online]) // eslint-disable-line react-hooks/exhaustive-deps
 
   current.current = { projects: projects ?? [], contractors: contractors ?? [], ...parts }
   const actions = useMemo(

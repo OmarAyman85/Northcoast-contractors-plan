@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { buildRows, projectProgress, unitFlags, unitProgress, weightShares } from '../src/logic/progress.js'
+import { buildRows, projectProgress, unitFlags, unitProgress, weightShares, percentOf } from '../src/logic/progress.js'
 
 const today = '2026-12-15'
 let n = 0
@@ -61,4 +61,8 @@ test('counts late, due soon and problem steps', () => {
   ])
   expect(unitFlags(r, today)).toEqual({ late: 1, soon: 1, problem: 2 })
   expect(r[0]).toMatchObject({ late: true, soon: true, daysLeft: -5, postponed: 3 })
+})
+
+test.each([[0, 0], [0.004, 0], [0.12, 12], [0.9974, 99], [0.99999, 99], [1, 100]])('%s is shown as %s%%: 100 only when everything is done', (share, shown) => {
+  expect(percentOf(share)).toBe(shown)
 })

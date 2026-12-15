@@ -19,7 +19,7 @@ export default function People({ onClose }) {
     if (!name) return setError('Enter a name.')
     if (!EMAIL.test(id)) return setError('Check the email address.')
     if (!list || list.some((m) => m.id === id)) return setError('This email is already on the list.')
-    actions.saveMember({ id, name, role: fields.get('role'), active: true })
+    actions.addMember({ id, name, role: fields.get('role'), active: true })
     setError('')
     e.target.reset()
   }
@@ -31,10 +31,10 @@ export default function People({ onClose }) {
         return (
           <div className={'lgi urow' + (m.active ? '' : ' off')} role="group" aria-label={m.name} key={m.id}>
             <div className="who"><b dir="auto">{m.name}</b><small>{m.id}{!m.active && ' · switched off'}{self && ' · you'}</small></div>
-            <select aria-label={'Role of ' + m.name} value={m.role} disabled={self} onChange={(e) => actions.saveMember({ ...m, role: e.target.value })}><Roles /></select>
+            <select aria-label={'Role of ' + m.name} value={m.role} disabled={self} onChange={(e) => actions.updateMember(m, { role: e.target.value })}><Roles /></select>
             {!self && (m.active
-              ? <ConfirmButton className="lk" label="Switch off" confirmLabel="Tap again to switch off" onConfirm={() => actions.saveMember({ ...m, active: false })} />
-              : <button className="lk" type="button" onClick={() => actions.saveMember({ ...m, active: true })}>Switch on</button>)}
+              ? <ConfirmButton className="lk" label="Switch off" confirmLabel="Tap again to switch off" onConfirm={() => actions.updateMember(m, { active: false })} />
+              : <button className="lk" type="button" onClick={() => actions.updateMember(m, { active: true })}>Switch on</button>)}
           </div>
         )
       })}

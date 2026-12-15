@@ -6,6 +6,7 @@ import { checkBackup } from '../../src/logic/backup.js'
 import { dbFor, past, people, seed, startEnv } from './env.js'
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 }) // 1,200 documents through the emulator
+const work = { unitId: 'u1', tradeId: 't1', step: '', contractorIds: [], done: false, start: null, deadline: null, postponed: 0, note: '' }
 let env
 beforeAll(async () => (env = await startEnv()))
 beforeEach(async () => {
@@ -14,7 +15,7 @@ beforeEach(async () => {
     const db = ctx.firestore()
     for (let from = 0; from < 1200; from += 400) {
       const batch = writeBatch(db)
-      for (let i = from; i < from + 400; i++) batch.set(doc(db, 'projects/p1/works/x' + i), { unitId: 'u1', order: i, updatedAt: past })
+      for (let i = from; i < from + 400; i++) batch.set(doc(db, 'projects/p1/works/x' + i), { ...work, order: i, updatedAt: past })
       await batch.commit()
     }
   })

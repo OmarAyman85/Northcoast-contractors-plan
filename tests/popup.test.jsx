@@ -55,6 +55,18 @@ test('the phone Back button closes only the top popup', async () => {
   history.back()
   await waitFor(() => expect(dialogs()).toEqual([]))
 })
+test('a busy popup stays open on Back, and Back never leaves the app', async () => {
+  const closed = vi.fn(() => false)
+  render(<Popup title="Busy" onClose={closed}>working</Popup>)
+  const entries = history.length
+  for (const times of [1, 2]) {
+    history.back()
+    await waitFor(() => expect(closed).toHaveBeenCalledTimes(times))
+    await settle()
+  }
+  expect(dialogs()).toEqual(['Busy'])
+  expect(history.length).toBe(entries)
+})
 test('closing with × uses up the entry Back would have used', async () => {
   navigate('p')
   const user = await start(true)

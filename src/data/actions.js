@@ -1,10 +1,12 @@
 import {
   arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocsFromServer, increment, serverTimestamp, setDoc, writeBatch,
 } from 'firebase/firestore'
+import { whileOnline } from './online.js'
 
+/** Only a later date counts as postponed; clearing the date starts the count again. */
 export const deadlineChange = (work, deadline) => ({
   deadline,
-  postponed: work.postponed + (work.deadline && deadline > work.deadline ? 1 : 0),
+  postponed: deadline ? work.postponed + (work.deadline && deadline > work.deadline ? 1 : 0) : 0,
 })
 
 export const PARTS = ['images', 'units', 'trades', 'works', 'comments']
@@ -56,7 +58,7 @@ export function makeActions({ db, member, data, onCommit }) {
     setStart: (p, w, start) => saveWork(p, w, `start of ${where(p, w)}: ${start ?? 'none'}`, { start }),
     setDeadline(p, w, deadline) {
       const later = deadlineChange(w, deadline).postponed > w.postponed
-      saveWork(p, w, `deadline of ${where(p, w)}: ${deadline ?? 'none'}`, { deadline, ...(later && { postponed: increment(1) }) })
+      saveWork(p, w, `deadline of ${where(p, w)}: ${deadline ?? 'none'}`, { deadline, ...(later && { postponed: increment(1) }), ...(!deadline && { postponed: 0 }) })
     },
     setContractors(p, w, contractorIds) {
       const names = contractorIds.map((id) => data().contractors.find((c) => c.id === id)?.name).filter(Boolean)
@@ -139,8 +141,10 @@ export function makeActions({ db, member, data, onCommit }) {
     },
     deleteChat: (m) => onCommit({ checkPath: null, label: 'deleting a chat message', promise: deleteDoc(at('chat', m.id)) }),
 
-    saveMember: ({ id, ...fields }) =>
-      save(null, `updated ${fields.name}: ${fields.role}${fields.active ? '' : ', switched off'}`, (b) => b.set(at('members', id), fields)),
+    addMember: ({ id, ...fields }) => save(null, `added ${fields.name}: ${fields.role}`, (b) => b.set(at('members', id), fields)),
+    // only the changed field: sent late, it must not undo what another admin did meanwhile
+    updateMember: (m, fields) =>
+      save(null, `${fields.role ? `made ${m.name} ${fields.role}` : `switched ${fields.active ? 'on' : 'off'} ${m.name}`}`, (b) => b.update(at('members', m.id), fields)),
     saveProject: (project, fields) =>
       save(project.id, `updated project ${fields.name ?? project.name}`, (b) => b.update(at('projects', project.id), fields)),
     setImage: (p, slot, image) => save(p, `changed ${slot}`, (b) => b.set(inside(p, 'images', slot), { data: image, updatedAt: serverTimestamp() })),
@@ -166,13 +170,13 @@ export function makeActions({ db, member, data, onCommit }) {
         for (const list of chunks(docs)) {
           const batch = writeBatch(db)
           list.forEach((d) => batch.delete(d.ref))
-          await batch.commit()
+          await whileOnline(() => batch.commit())
         }
       }
       const batch = writeBatch(db)
       batch.delete(at('projects', project.id))
       batch.set(doc(collection(db, 'log')), { projectId: project.id, text: `deleted project ${project.name}`, ...author() })
-      await batch.commit()
+      await whileOnline(() => batch.commit())
     },
   }
 }

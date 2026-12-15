@@ -146,3 +146,21 @@ test('deleting a project removes everything in it', async () => {
   expect((await getDoc(doc(s.db, 'projects/p1'))).exists()).toBe(false)
   expect((await list(s.db, 'log')).map((l) => l.text)).toContain('deleted project One')
 })
+
+test('a role change sent late does not switch a removed person back on', async () => {
+  const s = await open('admin', 'Admin')
+  const seen = { id: people.otherManager, name: 'Other', role: 'manager', active: true }
+  s.actions.updateMember(seen, { active: false })
+  await s.settle()
+  s.actions.updateMember(seen, { role: 'supervisor' }) // from a phone that still shows them as active
+  await s.settle()
+  expect((await getDoc(doc(s.db, 'members', seen.id))).data()).toEqual({ name: 'Other', role: 'supervisor', active: false })
+})
+test('clearing a deadline starts the postponed count again', async () => {
+  const s = await open()
+  s.actions.setDeadline('p1', s.state.works.p1[0], '2026-12-25')
+  await s.settle()
+  s.actions.setDeadline('p1', s.state.works.p1[0], null)
+  await s.settle()
+  expect(s.state.works.p1[0]).toMatchObject({ deadline: null, postponed: 0 })
+})
