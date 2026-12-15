@@ -102,7 +102,7 @@ export function DataProvider({ member, children }) {
           promise.then(
             () => outbox.done(checkPath),
             () => {
-              outbox.done(checkPath)
+              outbox.refuse({ checkPath, label })
               toast(`Not saved: ${label}`)
             },
           )

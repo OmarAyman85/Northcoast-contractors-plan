@@ -16,6 +16,14 @@ test('a confirmed change is forgotten', () => {
   box.done('log/1')
   expect(box.list()).toEqual([note])
 })
+test('a refused change can still be named when the access ends right after', () => {
+  const box = createOutbox(localStorage)
+  box.add(tick)
+  box.add(note)
+  box.refuse(tick)
+  expect(box.list()).toEqual([note])
+  expect(createOutbox(localStorage).lost()).toEqual([tick.label, note.label])
+})
 test('reports only the changes the server does not have, once', async () => {
   const box = createOutbox(localStorage)
   box.add(tick)

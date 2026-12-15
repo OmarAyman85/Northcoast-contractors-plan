@@ -1,4 +1,5 @@
 const KEY = 'np_outbox'
+const refused = [] // since the page opened
 
 /** Changes not yet confirmed by the server. They survive closing the app, so a refused one can still be reported. */
 export function createOutbox(storage) {
@@ -16,10 +17,17 @@ export function createOutbox(storage) {
       // full storage only loses the report, not the change
     }
   }
+  const done = (checkPath) => store(list().filter((i) => i.checkPath !== checkPath))
   return {
     list,
     add: (item) => item.checkPath && store([...list(), item]),
-    done: (checkPath) => store(list().filter((i) => i.checkPath !== checkPath)),
+    done,
+    refuse({ checkPath, label }) {
+      refused.push(label)
+      done(checkPath)
+    },
+    /** For the goodbye message when access ends: the refusal may arrive just before it. */
+    lost: () => [...refused, ...list().map((i) => i.label)],
   }
 }
 

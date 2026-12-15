@@ -53,7 +53,7 @@ export function SessionProvider({ children }) {
           setMember({ id: email, ...snap.data() })
         } else if (!snap.metadata.fromCache) {
           if (!localStorage.getItem(WAS_IN)) return setMember(null)
-          const lost = createOutbox(localStorage).list().map((i) => i.label)
+          const lost = createOutbox(localStorage).lost()
           leave('Your access was switched off.' + (lost.length ? ` Not saved: ${lost.join('; ')}.` : ''))
         }
       },

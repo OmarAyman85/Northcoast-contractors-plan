@@ -9,6 +9,7 @@ import Project from './screens/Project.jsx'
 import SignIn from './screens/SignIn.jsx'
 import { useRoute } from './ui/history.js'
 import Toasts from './ui/Toasts.jsx'
+import Update from './ui/Update.jsx'
 
 export function Main() {
   const { projects } = useData()
@@ -37,6 +38,7 @@ export default function App() {
   return (
     <SessionProvider>
       <Toasts>
+        <Update />
         <Gate />
       </Toasts>
     </SessionProvider>
