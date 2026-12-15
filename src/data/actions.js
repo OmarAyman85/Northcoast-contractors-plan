@@ -1,0 +1,178 @@
+import {
+  arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocsFromServer, increment, serverTimestamp, setDoc, writeBatch,
+} from 'firebase/firestore'
+
+export const deadlineChange = (work, deadline) => ({
+  deadline,
+  postponed: work.postponed + (work.deadline && deadline > work.deadline ? 1 : 0),
+})
+
+export const PARTS = ['images', 'units', 'trades', 'works', 'comments']
+const CHUNK = 450 // Firestore allows 500 writes in one batch; one of ours is the history entry
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
+const chunks = (list) => Array.from({ length: Math.ceil(list.length / CHUNK) }, (_, i) => list.slice(i * CHUNK, (i + 1) * CHUNK))
+const named = (text) => {
+  const name = text.trim()
+  if (!name) throw new Error('Type a name first')
+  return name
+}
+
+/**
+ * Every change to the database. Each one is sent together with its history entry.
+ * Nothing here waits for the server, so it also works offline: onCommit receives
+ * the promise. A change that is not allowed throws an Error with the text to show.
+ */
+export function makeActions({ db, member, data, onCommit }) {
+  const at = (...path) => doc(db, path.join('/'))
+  const inside = (p, part, id) => (id ? at('projects', p, part, id) : doc(collection(db, 'projects', p, part)))
+  const author = () => ({ by: member.id, name: member.name, at: serverTimestamp() })
+  const stamp = () => ({ updatedBy: member.id, updatedAt: serverTimestamp() })
+  const newWork = (unitId, tradeId, step, order) => ({
+    unitId, tradeId, step, order, contractorIds: [], done: false, start: null, deadline: null, postponed: 0, note: '', ...stamp(),
+  })
+
+  function save(projectId, text, fill) {
+    const batch = writeBatch(db)
+    fill(batch)
+    const entry = doc(collection(db, 'log'))
+    batch.set(entry, { projectId, text: text.slice(0, 500), ...author() })
+    onCommit({ checkPath: entry.path, label: text, promise: batch.commit() })
+  }
+  const saveAll = (projectId, text, list, fill) => chunks(list).forEach((part) => save(projectId, text, (b) => part.forEach((x) => fill(b, x))))
+  const saveWork = (p, work, text, change) => save(p, text, (b) => b.update(inside(p, 'works', work.id), { ...change, ...stamp() }))
+
+  const tradesOf = (p) => data().trades[p] ?? []
+  const worksOf = (p) => data().works[p] ?? []
+  const unitName = (p, id) => (data().units[p] ?? []).find((u) => u.id === id)?.title ?? ''
+  const workName = (p, w) => (tradesOf(p).find((t) => t.id === w.tradeId)?.name ?? 'work') + (w.step ? ' – ' + w.step : '')
+  const where = (p, w) => `${workName(p, w)} · ${unitName(p, w.unitId)}`
+  const free = (name, list) => {
+    if (list.some((x) => same(x.name, name))) throw new Error('This name is already used')
+    return name
+  }
+
+  return {
+    setDone: (p, w, done) => saveWork(p, w, `${done ? 'marked done' : 'reopened'}: ${where(p, w)}`, { done }),
+    setStart: (p, w, start) => saveWork(p, w, `start of ${where(p, w)}: ${start ?? 'none'}`, { start }),
+    setDeadline(p, w, deadline) {
+      const later = deadlineChange(w, deadline).postponed > w.postponed
+      saveWork(p, w, `deadline of ${where(p, w)}: ${deadline ?? 'none'}`, { deadline, ...(later && { postponed: increment(1) }) })
+    },
+    setContractors(p, w, contractorIds) {
+      const names = contractorIds.map((id) => data().contractors.find((c) => c.id === id)?.name).filter(Boolean)
+      saveWork(p, w, `contractor of ${where(p, w)}: ${names.join(' & ') || 'none'}`, { contractorIds })
+    },
+    clearDates(p, works) {
+      const units = new Set(works.map((w) => w.unitId))
+      const what = works.length === 1 ? where(p, works[0]) : units.size === 1 ? unitName(p, works[0].unitId) : 'the whole project'
+      const set = works.filter((w) => w.start || w.deadline || w.postponed)
+      saveAll(p, `cleared dates of ${what}`, set, (b, w) =>
+        b.update(inside(p, 'works', w.id), { start: null, deadline: null, postponed: 0, ...stamp() }))
+    },
+
+    addWork(p, unit, text) {
+      const name = named(text)
+      const trade = tradesOf(p).find((t) => same(t.name, name))
+      if (trade && worksOf(p).some((w) => w.unitId === unit.id && w.tradeId === trade.id)) throw new Error('This work already exists')
+      save(p, `added work: ${trade?.name ?? name} · ${unit.title}`, (b) => {
+        const ref = inside(p, 'trades', trade?.id)
+        if (!trade) b.set(ref, { name, weight: 1, order: Math.max(-1, ...tradesOf(p).map((t) => t.order)) + 1 })
+        b.set(inside(p, 'works'), newWork(unit.id, ref.id, '', 0))
+      })
+    },
+    addSteps(p, unit, row, texts) {
+      const names = texts.map(named)
+      if (names.some((n, i) => row.steps.some((s) => same(s.step, n)) || names.findIndex((m) => same(m, n)) !== i)) throw new Error('This step already exists')
+      const start = Math.max(0, ...row.steps.map((s) => s.order)) + 1
+      save(p, `added steps to ${row.name} · ${unit.title}: ${names.join(', ')}`, (b) =>
+        names.forEach((step, i) => {
+          if (!row.hasSteps && i === 0) b.update(inside(p, 'works', row.steps[0].id), { step, done: false, ...stamp() })
+          else b.set(inside(p, 'works'), newWork(unit.id, row.tradeId, step, start + i))
+        }))
+    },
+    renameStep(p, w, text) {
+      const step = named(text)
+      if (worksOf(p).some((x) => x.id !== w.id && x.unitId === w.unitId && x.tradeId === w.tradeId && same(x.step, step))) throw new Error('This step already exists')
+      saveWork(p, w, `renamed step ${where(p, w)} to ${step}`, { step })
+    },
+    removeStep(p, w) {
+      const alone = !worksOf(p).some((x) => x.id !== w.id && x.unitId === w.unitId && x.tradeId === w.tradeId)
+      if (alone) return saveWork(p, w, `removed step: ${where(p, w)}`, { step: '', done: false })
+      save(p, `removed step: ${where(p, w)}`, (b) => b.delete(inside(p, 'works', w.id)))
+    },
+    removeCategory: (p, unit, row) =>
+      save(p, `removed work: ${row.name} · ${unit.title}`, (b) => row.steps.forEach((s) => b.delete(inside(p, 'works', s.id)))),
+    renameTrade(p, trade, text) {
+      const name = free(named(text), tradesOf(p).filter((t) => t.id !== trade.id))
+      save(p, `renamed ${trade.name} to ${name}`, (b) => b.update(inside(p, 'trades', trade.id), { name }))
+    },
+    setWeight(p, trade, value) {
+      const weight = value === '' ? NaN : Number(value)
+      if (!Number.isFinite(weight) || weight < 0) throw new Error('Enter 0 or more')
+      save(p, `weight of ${trade.name}: ${weight}`, (b) => b.update(inside(p, 'trades', trade.id), { weight }))
+    },
+
+    addContractor(text) {
+      const name = free(named(text), data().contractors)
+      const ref = doc(collection(db, 'contractors'))
+      save(null, `added contractor ${name}`, (b) => b.set(ref, { name }))
+      return ref.id
+    },
+    renameContractor(contractor, text) {
+      const name = free(named(text), data().contractors.filter((c) => c.id !== contractor.id))
+      save(null, `renamed contractor ${contractor.name} to ${name}`, (b) => b.update(at('contractors', contractor.id), { name }))
+    },
+    addTeamName: (p, unit, field, text) => {
+      const name = named(text)
+      save(p, `added ${field === 'pm' ? 'PM' : 'Supervisor'} ${name} · ${unit.title}`, (b) => b.update(inside(p, 'units', unit.id), { [field]: arrayUnion(name) }))
+    },
+    removeTeamName: (p, unit, field, name) =>
+      save(p, `removed ${field === 'pm' ? 'PM' : 'Supervisor'} ${name} · ${unit.title}`, (b) => b.update(inside(p, 'units', unit.id), { [field]: arrayRemove(name) })),
+
+    addComment: (p, { unitId, tradeId, text }) =>
+      save(p, `commented: ${text.slice(0, 60)} · ${unitName(p, unitId)}`, (b) => b.set(inside(p, 'comments'), { unitId, tradeId, text, ...author() })),
+    deleteComment: (p, c) =>
+      save(p, `deleted ${c.by === member.id ? 'a comment' : 'a comment by ' + c.name}: ${c.text.slice(0, 40)}`, (b) => b.delete(inside(p, 'comments', c.id))),
+    sendChat(text) {
+      const ref = doc(collection(db, 'chat'))
+      onCommit({ checkPath: ref.path, label: 'chat message: ' + text.slice(0, 60), promise: setDoc(ref, { text, ...author() }) })
+    },
+    deleteChat: (m) => onCommit({ checkPath: null, label: 'deleting a chat message', promise: deleteDoc(at('chat', m.id)) }),
+
+    saveMember: ({ id, ...fields }) =>
+      save(null, `updated ${fields.name}: ${fields.role}${fields.active ? '' : ', switched off'}`, (b) => b.set(at('members', id), fields)),
+    saveProject: (project, fields) =>
+      save(project.id, `updated project ${fields.name ?? project.name}`, (b) => b.update(at('projects', project.id), fields)),
+    setImage: (p, slot, image) => save(p, `changed ${slot}`, (b) => b.set(inside(p, 'images', slot), { data: image, updatedAt: serverTimestamp() })),
+    createProject({ project, image, units, tradeNames }) {
+      const ref = doc(collection(db, 'projects'))
+      const sets = [
+        [ref, { managers: [], supervisors: [], ...project }],
+        [inside(ref.id, 'images', 'plan'), { data: image, updatedAt: serverTimestamp() }],
+      ]
+      const trades = tradeNames.map((name, order) => [inside(ref.id, 'trades'), { name, weight: 1, order }])
+      for (const u of units) {
+        const unit = inside(ref.id, 'units')
+        sets.push([unit, { building: '', title: u.label, mock: false, pm: [], sup: [], ...u }])
+        trades.forEach(([trade]) => sets.push([inside(ref.id, 'works'), newWork(unit.id, trade.id, '', 0)]))
+      }
+      saveAll(ref.id, `created project ${project.name}`, [...sets.slice(0, 2), ...trades, ...sets.slice(2)], (b, [r, d]) => b.set(r, d))
+      return ref.id
+    },
+    // needs a connection: it must see everything that is on the server
+    async deleteProject(project) {
+      for (const part of PARTS) {
+        const { docs } = await getDocsFromServer(collection(db, 'projects', project.id, part))
+        for (const list of chunks(docs)) {
+          const batch = writeBatch(db)
+          list.forEach((d) => batch.delete(d.ref))
+          await batch.commit()
+        }
+      }
+      const batch = writeBatch(db)
+      batch.delete(at('projects', project.id))
+      batch.set(doc(collection(db, 'log')), { projectId: project.id, text: `deleted project ${project.name}`, ...author() })
+      await batch.commit()
+    },
+  }
+}

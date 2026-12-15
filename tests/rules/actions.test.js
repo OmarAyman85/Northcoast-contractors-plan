@@ -1,0 +1,148 @@
+// @vitest-environment node
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
+import { collection, doc, getDoc, getDocs, writeBatch } from 'firebase/firestore'
+import { makeActions } from '../../src/data/actions.js'
+import { dbFor, people, seed, startEnv } from './env.js'
+
+let env
+beforeAll(async () => (env = await startEnv()))
+beforeEach(() => seed(env))
+afterAll(() => env.cleanup())
+
+const list = async (db, path) => (await getDocs(collection(db, path))).docs.map((d) => ({ id: d.id, ...d.data() }))
+
+// signs in as `who`, loads what the app would have on screen, and waits for each write
+async function open(who = 'manager', name = 'Manager') {
+  const db = dbFor(env, people[who])
+  const state = {}
+  const commits = []
+  const load = async () => {
+    const part = async (x) => ({ p1: await list(db, 'projects/p1/' + x) })
+    Object.assign(state, {
+      projects: await list(db, 'projects'), contractors: await list(db, 'contractors'),
+      units: await part('units'), works: await part('works'), trades: await part('trades'),
+    })
+  }
+  await load()
+  const actions = makeActions({ db, member: { id: people[who], name }, data: () => state, onCommit: (c) => commits.push(c) })
+  const settle = async () => { await Promise.all(commits.map((c) => c.promise)); await load() }
+  const row = () => ({ tradeId: 't1', name: 'Plastering', steps: state.works.p1.filter((w) => w.tradeId === 't1'), hasSteps: state.works.p1.some((w) => w.step) })
+  return { db, state, actions, commits, settle, row, unit: state.units.p1[0] }
+}
+
+test('a supervisor’s tick is saved together with one history entry', async () => {
+  const s = await open('supervisor', 'Super')
+  s.actions.setDone('p1', s.state.works.p1[0], true)
+  await s.settle()
+  expect(s.state.works.p1[0]).toMatchObject({ done: true, updatedBy: people.supervisor })
+  const entry = (await getDoc(doc(s.db, s.commits[0].checkPath))).data()
+  expect(entry).toMatchObject({ projectId: 'p1', by: people.supervisor, text: 'marked done: Plastering · 1A' })
+})
+test('a later deadline raises the postponed count', async () => {
+  const s = await open()
+  s.actions.setDeadline('p1', s.state.works.p1[0], '2026-12-25')
+  await s.settle()
+  expect(s.state.works.p1[0]).toMatchObject({ deadline: '2026-12-25', postponed: 1 })
+  s.actions.clearDates('p1', s.state.works.p1)
+  await s.settle()
+  expect(s.state.works.p1[0]).toMatchObject({ deadline: null, start: null, postponed: 0 })
+})
+test('the first new step keeps the contractor and dates, and reopens the category', async () => {
+  const s = await open()
+  s.actions.setDone('p1', s.state.works.p1[0], true)
+  await s.settle()
+  s.actions.addSteps('p1', s.unit, s.row(), ['First fix', 'Final fix'])
+  await s.settle()
+  const steps = s.state.works.p1.sort((a, b) => a.order - b.order)
+  expect(steps.map((w) => [w.step, w.done, w.deadline, w.contractorIds])).toEqual([
+    ['First fix', false, '2026-12-20', ['c1']], ['Final fix', false, null, []],
+  ])
+  s.actions.addSteps('p1', s.unit, s.row(), ['Paint prep'])
+  await s.settle()
+  expect(s.state.works.p1).toHaveLength(3)
+  expect(() => s.actions.addSteps('p1', s.unit, s.row(), ['first FIX'])).toThrow('already')
+})
+test('removing the last step leaves one plain open work', async () => {
+  const s = await open()
+  s.actions.addSteps('p1', s.unit, s.row(), ['First fix', 'Final fix'])
+  await s.settle()
+  s.actions.removeStep('p1', s.state.works.p1[1])
+  await s.settle()
+  s.actions.removeStep('p1', s.state.works.p1[0])
+  await s.settle()
+  expect(s.state.works.p1).toHaveLength(1)
+  expect(s.state.works.p1[0]).toMatchObject({ step: '', done: false })
+})
+test('adding a work reuses the category and refuses a second one in the same unit', async () => {
+  const s = await open()
+  expect(() => s.actions.addWork('p1', s.unit, 'plastering')).toThrow('This work already exists')
+  s.actions.addWork('p1', { id: 'u2', title: '2A' }, 'PLASTERING')
+  s.actions.addWork('p1', s.unit, 'Waterproofing')
+  await s.settle()
+  expect(s.state.trades.p1.map((t) => [t.name, t.weight]).sort()).toEqual([['Plastering', 1], ['Waterproofing', 1]])
+  expect(s.state.works.p1.filter((w) => w.unitId === 'u2')).toMatchObject([{ tradeId: 't1', done: false, postponed: 0 }])
+  s.actions.removeCategory('p1', s.unit, s.row())
+  await s.settle()
+  expect(s.state.works.p1.filter((w) => w.unitId === 'u1' && w.tradeId === 't1')).toEqual([])
+})
+test('names already in use are refused, ignoring capitals', async () => {
+  const s = await open()
+  s.actions.addWork('p1', s.unit, 'Painting')
+  const bob = s.actions.addContractor('Bob')
+  await s.settle()
+  expect(s.state.contractors.find((c) => c.id === bob).name).toBe('Bob')
+  const painting = s.state.trades.p1.find((t) => t.name === 'Painting')
+  expect(() => s.actions.renameTrade('p1', painting, 'PLASTERING')).toThrow('already used')
+  expect(() => s.actions.addContractor(' ann ')).toThrow('already used')
+  expect(() => s.actions.renameContractor({ id: bob, name: 'Bob' }, 'ANN')).toThrow('already used')
+  s.actions.renameContractor({ id: bob, name: 'Bob' }, 'BOB')
+  await s.settle()
+  expect(s.state.contractors.find((c) => c.id === bob).name).toBe('BOB')
+})
+test('a weight must be 0 or more', async () => {
+  const s = await open()
+  const t = s.state.trades.p1[0]
+  for (const bad of [-1, NaN, '', 'x', Infinity]) expect(() => s.actions.setWeight('p1', t, bad)).toThrow('0 or more')
+  s.actions.setWeight('p1', t, '2.5')
+  await s.settle()
+  expect(s.state.trades.p1[0].weight).toBe(2.5)
+})
+test('chat, comments and team names', async () => {
+  const s = await open('supervisor', 'Super')
+  s.actions.sendChat('hello')
+  s.actions.addComment('p1', { unitId: 'u1', tradeId: null, text: 'note' })
+  await s.settle()
+  expect((await getDoc(doc(s.db, s.commits[0].checkPath))).data().text).toBe('hello')
+  expect((await list(s.db, 'projects/p1/comments')).map((c) => c.text).sort()).toEqual(['hi', 'note'])
+  const m = await open()
+  m.actions.addTeamName('p1', m.unit, 'pm', 'Zed')
+  await m.settle()
+  expect(m.state.units.p1[0].pm).toEqual(['Zed'])
+})
+test('a new project starts with its works at weight 1, even when large', async () => {
+  const s = await open('admin', 'Admin')
+  const units = Array.from({ length: 130 }, (_, i) => ({ label: 'V' + i, rect: { x: 0, y: 0, w: 9, h: 9 } }))
+  const id = s.actions.createProject({
+    project: { name: 'Big', description: '', unitWord: 'villa', planWidth: 700, planHeight: 300 },
+    image: 'data:x', units, tradeNames: ['A', 'B', 'C', 'D'],
+  })
+  await s.settle()
+  expect(await list(s.db, `projects/${id}/works`)).toHaveLength(520)
+  expect((await list(s.db, `projects/${id}/trades`)).map((t) => t.weight)).toEqual([1, 1, 1, 1])
+  expect((await getDoc(doc(s.db, `projects/${id}/images/plan`))).data().data).toBe('data:x')
+})
+test('deleting a project removes everything in it', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore()
+    for (const from of [0, 300]) {
+      const b = writeBatch(db)
+      for (let i = from; i < from + 300; i++) b.set(doc(db, 'projects/p1/works/x' + i), { unitId: 'u1', tradeId: 't1' })
+      await b.commit()
+    }
+  })
+  const s = await open('admin', 'Admin')
+  await s.actions.deleteProject(s.state.projects[0])
+  for (const part of ['images', 'units', 'trades', 'works', 'comments']) expect(await list(s.db, 'projects/p1/' + part)).toEqual([])
+  expect((await getDoc(doc(s.db, 'projects/p1'))).exists()).toBe(false)
+  expect((await list(s.db, 'log')).map((l) => l.text)).toContain('deleted project One')
+})
