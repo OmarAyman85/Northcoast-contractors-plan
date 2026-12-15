@@ -10,12 +10,14 @@ import SignIn from './screens/SignIn.jsx'
 import { useRoute } from './ui/history.js'
 import Toasts from './ui/Toasts.jsx'
 
-function Main() {
+export function Main() {
   const { projects } = useData()
   const { projectId, tab } = useRoute()
   const [popup, setPopup] = useState(null)
   const open = useCallback((name, props) => setPopup(name ? { name, props } : null), [])
-  const Shown = popup && POPUPS[popup.name]
+  // someone else may delete the project while its popup is open; the delete popup itself must stay to report
+  const gone = popup?.props?.projectId && popup.name !== 'deleteProject' && !projects.some((p) => p.id === popup.props.projectId)
+  const Shown = popup && !gone && POPUPS[popup.name]
   return (
     <OpenContext value={open}>
       {projects.some((p) => p.id === projectId) ? <Project key={projectId} projectId={projectId} tab={tab} /> : <Home />}

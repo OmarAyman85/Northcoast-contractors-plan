@@ -159,3 +159,6 @@ body.open .app{padding-bottom:68vh}
 .tl h3{font-size:13px;color:var(--mu);margin:8px 0 4px}.prow{min-height:44px}.prow.wt{gap:12px}.prow.wt span{flex:1}.wt input{width:90px;min-height:44px;font-size:16px;text-align:right;border:1px solid var(--ln);border-radius:8px;background:var(--sf2);padding:0 10px}.wt output{width:48px;text-align:right;font-weight:600}
 .thr{margin-bottom:8px}
 .foot{position:sticky;bottom:0;background:var(--sf);padding:8px 0}.rn{padding:6px 8px;border-radius:8px;border:1px solid var(--ac);background:var(--sf2);width:150px}.panel .units button{text-align:start}.view>.chip{align-self:flex-start}
+.urow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.urow .who{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}.urow.off .who{opacity:.6}.urow select,select.fi{min-height:44px;border:1px solid var(--ln);border-radius:8px;background:var(--sf2);color:var(--fg);padding:0 8px}
+.lk.armed{color:var(--bad)}fieldset.tl{border:0;margin:0;padding:0 0 10px;min-width:0}fieldset legend{font-size:13px;color:var(--mu);margin:8px 0 4px;float:none}.prow.pick{justify-content:flex-start;gap:12px;cursor:pointer}.pick input{width:22px;height:22px;accent-color:var(--ac)}.pick small{margin-left:auto;color:var(--mu);overflow-wrap:anywhere}
+.dplan text{font:600 14px var(--fs);fill:#fff;paint-order:stroke;stroke:#0a141c;stroke-width:3px}

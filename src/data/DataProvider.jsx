@@ -51,6 +51,8 @@ const permissions = (member, projects) => {
   return { admin, edit, tick, comment: tick, contractors: admin || member.role === 'manager' }
 }
 
+export const readyProjects = (projects, parts) => projects.filter(({ id }) => LIVE.every((part) => parts[part][id]))
+
 export function DataProvider({ member, children }) {
   const toast = useToast()
   const projects = useLive('projects', () => collection(db, 'projects'))
@@ -109,11 +111,14 @@ export function DataProvider({ member, children }) {
     [member.id, member.name], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
-  const loaded = projects && contractors && ids.every((id) => LIVE.every((part) => parts[part][id]))
+  // wait for everything once; a project added later joins when it is complete, without resetting the screen
+  const shown = readyProjects(projects ?? [], parts)
+  const started = useRef(false)
+  if (projects && contractors && shown.length === projects.length) started.current = true
   const value = {
     ...parts,
     member,
-    projects: [...(projects ?? [])].sort(byName),
+    projects: shown.sort(byName),
     contractors: [...(contractors ?? [])].sort(byName),
     can: permissions(member, projects ?? []),
     actions,
@@ -125,7 +130,7 @@ export function DataProvider({ member, children }) {
     useMembers,
     useImage,
   }
-  return loaded ? <DataContext value={value}>{children}</DataContext> : <p className="empty loading">Loading projects…</p>
+  return started.current ? <DataContext value={value}>{children}</DataContext> : <p className="empty loading">Loading projects…</p>
 }
 
 const useComments = (projectId, unitId) =>
