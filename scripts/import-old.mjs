@@ -29,7 +29,7 @@ export function convert(D, images) {
   }
   for (const [p, d] of Object.entries(D)) {
     const add = (path, data) => docs.push({ path: `projects/${p}${path}`, data })
-    add('', { name: d.name, description: d.sub, unitWord: d.uw, planWidth: d.vw, planHeight: d.vh, managers: [], supervisors: [] })
+    add('', { name: d.name, description: d.sub, unitWord: d.uw, planWidth: d.vw, planHeight: d.vh, people: [] })
     for (const [slot, data] of Object.entries(images[p])) add('/images/' + slot, { data })
     const trades = new Map()
     for (const [label, u] of Object.entries(d.units)) {

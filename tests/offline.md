@@ -13,3 +13,14 @@ Production build against the local emulators, in desktop Chrome driven by a scri
 | Connection cut while leftover changes are being checked | Checked again on reconnect, nothing reported wrongly |
 
 All rows were run on the final code, after the fixes from the review.
+
+# Access check, 2026-12-16
+
+Development build against the local emulators, in desktop Chrome, as the test manager. The admin's change was made directly in the emulator. The connection was cut inside the page, for the database only.
+
+| Step | Result |
+|---|---|
+| Admin opens the app for the first time | The four roles are created, both projects shown |
+| Manager signs in | Only the assigned project is shown |
+| "See comments" switched off while the manager has a comment open | The page reloads by itself; the comment is no longer stored in the browser |
+| Manager ticks a work without a connection, "Tick works" is switched off, connection returns | "Not saved: marked done: Block works · BL52 · A", the tick is undone, the tick boxes are gone |

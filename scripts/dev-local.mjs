@@ -28,7 +28,7 @@ if (existsSync(DATA)) {
     docs.slice(i, i + 200).forEach((d) => batch.set(doc(db, d.path), d.data))
     await batch.commit()
   }
-  await updateDoc(doc(db, 'projects/almond'), { managers: ['manager@example.com'], supervisors: ['supervisor@example.com'] })
+  await updateDoc(doc(db, 'projects/almond'), { people: ['manager@example.com', 'supervisor@example.com'] })
   console.log(`Loaded ${docs.length} documents`)
 }
 await terminate(db)

@@ -49,7 +49,7 @@ test('weights start at 1, dates are empty, notes are kept', () => {
 })
 test('keeps the project, its units and pictures', () => {
   expect(docs.find((d) => d.path === 'projects/a').data).toEqual({
-    name: 'A', description: 'about', unitWord: 'entrance', planWidth: 620, planHeight: 900, managers: [], supervisors: [],
+    name: 'A', description: 'about', unitWord: 'entrance', planWidth: 620, planHeight: 900, people: [],
   })
   expect(under('projects/a/units/')[0]).toEqual({ label: '1A', building: '1', title: 'BL1 · A', rect: { x: 1, y: 2, w: 3, h: 4 }, mock: false, pm: [], sup: [] })
   expect(docs.filter((d) => d.path.includes('/images/')).map((d) => d.path)).toEqual(['projects/a/images/plan', 'projects/a/images/cover', 'projects/b/images/plan'])

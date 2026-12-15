@@ -3,12 +3,28 @@ import { collection, doc, getDocFromServer, limit, onSnapshot, orderBy, query, w
 import { db } from './firebase.js'
 import { makeActions } from './actions.js'
 import { createOutbox, settleOutbox } from './outbox.js'
-import { DataContext, useData, useToast } from './contexts.js'
+import { DataContext, useData, useSession, useToast } from './contexts.js'
+import { makeCan } from '../logic/access.js'
+import { setupAccess } from './setupAccess.js'
+import { projectsFor, useLostAccess, useRoles } from './useAccess.js'
 
 const toList = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))
 const byName = (a, b) => (a.name ?? '').localeCompare(b.name ?? '')
 const outbox = createOutbox(localStorage)
 const LIVE = ['units', 'works', 'trades']
+const RETRY_MS = 2000
+
+/** Keeps asking when refused: a project just added is on the screen before the server knows it. */
+function listen(target, next) {
+  let stop
+  let timer
+  const start = () => (stop = onSnapshot(target, next, () => (timer = setTimeout(start, RETRY_MS))))
+  start()
+  return () => {
+    clearTimeout(timer)
+    stop()
+  }
+}
 
 /** Live list while mounted. `key` names the query; a null key listens to nothing. */
 function useLive(key, makeQuery) {
@@ -26,7 +42,7 @@ function useProjectParts(ids) {
   useEffect(() => {
     const stops = ids.flatMap((id) =>
       LIVE.map((part) =>
-        onSnapshot(
+        listen(
           collection(db, 'projects', id, part),
           (snap) => {
             const list = toList(snap)
@@ -34,7 +50,6 @@ function useProjectParts(ids) {
             if (part === 'units') list.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }))
             setParts((old) => ({ ...old, [part]: { ...old[part], [id]: list } }))
           },
-          () => {},
         ),
       ),
     )
@@ -43,21 +58,13 @@ function useProjectParts(ids) {
   return parts
 }
 
-const permissions = (member, projects) => {
-  const admin = member.role === 'admin'
-  const listed = (p, field) => !!projects.find((x) => x.id === p)?.[field]?.includes(member.id)
-  const edit = (p) => admin || (member.role === 'manager' && listed(p, 'managers'))
-  const tick = (p) => edit(p) || (member.role === 'supervisor' && listed(p, 'supervisors'))
-  return { admin, edit, tick, comment: tick, contractors: admin || member.role === 'manager' }
-}
-
 /** Whether the server is really answering, which a Wi-Fi connection alone does not say. null: not known yet. */
-function useServer() {
+function useServer(email) {
   const [answers, setAnswers] = useState(null)
   useEffect(() => {
     const timer = setTimeout(() => setAnswers((old) => old ?? false), 10_000)
     const stop = onSnapshot(
-      collection(db, 'projects'),
+      doc(db, 'members', email),
       { includeMetadataChanges: true },
       (snap) => setAnswers((old) => (snap.metadata.fromCache ? old && false : true)),
       () => {},
@@ -72,14 +79,46 @@ function useServer() {
 
 export const readyProjects = (projects, parts) => projects.filter(({ id }) => LIVE.every((part) => parts[part][id]))
 
+const Notice = ({ text, button, onClick }) => (
+  <div className="empty loading" role="alert">
+    <p>{text}</p>
+    <button className="ghost" type="button" onClick={onClick}>{button}</button>
+  </div>
+)
+
+/** Waits until it is known what this person may do. */
 export function DataProvider({ member, children }) {
+  const { roles, sure, failed } = useRoles()
+  const { refresh, signOut } = useSession()
+  useLostAccess({ member, roles, sure, onLost: refresh })
+  const admin = member.role === 'admin'
+  const isSetUp = roles?.some((r) => r.id === 'admin')
+  const [tries, setTries] = useState(0)
+  const [setup, setSetup] = useState('')
+  const setUpNow = admin && sure && !isSetUp
+  useEffect(() => {
+    if (!setUpNow) return
+    setSetup('')
+    setupAccess(db, member).catch(() => setSetup('failed'))
+  }, [setUpNow, tries]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (isSetUp && (admin || roles.some((r) => r.id === member.role))) return <Loaded member={member} roles={roles}>{children}</Loaded>
+  if (admin && setup) return <Notice text="Could not prepare roles. Check the connection and try again." button="Try again" onClick={() => setTries(tries + 1)} />
+  if (failed || (sure && !isSetUp && !admin)) return <Notice text="The app is being updated. Try again in a few minutes." button="Try again" onClick={() => location.reload()} />
+  if (sure && isSetUp) return <Notice text="Your role was removed. Ask an admin to give you a new one." button="Sign out" onClick={signOut} />
+  return <p className="empty loading">Loading…</p>
+}
+
+function Loaded({ member, roles, children }) {
   const toast = useToast()
-  const projects = useLive('projects', () => collection(db, 'projects'))
-  const contractors = useLive('contractors', () => collection(db, 'contractors'))
+  const sees = makeCan(member, roles, [])
+  const all = sees.may('allProjects')
+  const projects = useLive('projects/' + all, () => projectsFor(member, all))
+  const contractors = useLive(sees.may('seeContractors') && 'contractors', () => collection(db, 'contractors'))
   const ids = (projects ?? []).map((p) => p.id)
   const parts = useProjectParts(ids)
   const [network, setNetwork] = useState(navigator.onLine)
-  const server = useServer()
+  const server = useServer(member.id)
   const online = network && server
   const [waiting, setWaiting] = useState(true)
   const round = useRef(0)
@@ -119,7 +158,7 @@ export function DataProvider({ member, children }) {
       })
   }, [online]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  current.current = { projects: projects ?? [], contractors: contractors ?? [], ...parts }
+  current.current = { projects: projects ?? [], contractors: contractors ?? [], roles, ...parts }
   const actions = useMemo(
     () =>
       makeActions({
@@ -144,13 +183,16 @@ export function DataProvider({ member, children }) {
   // wait for everything once; a project added later joins when it is complete, without resetting the screen
   const shown = readyProjects(projects ?? [], parts)
   const started = useRef(false)
-  if (projects && contractors && shown.length === projects.length) started.current = true
+  if (projects && (contractors || !sees.may('seeContractors')) && shown.length === projects.length) started.current = true
+  const can = makeCan(member, roles, projects ?? [])
   const value = {
     ...parts,
     member,
     projects: shown.sort(byName),
     contractors: [...(contractors ?? [])].sort(byName),
-    can: permissions(member, projects ?? []),
+    roles: [...roles].sort((a, b) => a.order - b.order),
+    // until every screen asks with may()
+    can: { ...can, edit: (p) => can.may('works', p), tick: (p) => can.may('tick', p), comment: (p) => can.may('comment', p), contractors: can.may('contractorList') },
     actions,
     online,
     waiting,
@@ -163,12 +205,14 @@ export function DataProvider({ member, children }) {
   return started.current ? <DataContext value={value}>{children}</DataContext> : <p className="empty loading">Loading projects…</p>
 }
 
+const useAllowed = (rule, key) => useData().can.may(rule) && key // null or false: nothing is asked for
+
 const useComments = (projectId, unitId) =>
-  useLive(`comments/${projectId}/${unitId}`, () => query(collection(db, 'projects', projectId, 'comments'), where('unitId', '==', unitId)))?.sort((a, b) => a.at - b.at)
+  useLive(useAllowed('seeComments', `comments/${projectId}/${unitId}`), () => query(collection(db, 'projects', projectId, 'comments'), where('unitId', '==', unitId)))?.sort((a, b) => a.at - b.at)
 
-const useChat = () => useLive('chat', () => query(collection(db, 'chat'), orderBy('at', 'desc'), limit(100)))?.toReversed()
+const useChat = () => useLive(useAllowed('chat', 'chat'), () => query(collection(db, 'chat'), orderBy('at', 'desc'), limit(100)))?.toReversed()
 
-const useLog = () => useLive('log', () => query(collection(db, 'log'), orderBy('at', 'desc'), limit(100))) // admins only
+const useLog = () => useLive(useAllowed('history', 'log'), () => query(collection(db, 'log'), orderBy('at', 'desc'), limit(100)))
 
 const useMembers = () => useLive('members', () => collection(db, 'members'))?.sort(byName)
 

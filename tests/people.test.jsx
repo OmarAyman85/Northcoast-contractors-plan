@@ -79,7 +79,8 @@ test('changes a role and switches a person off, but never yourself', async () =>
 })
 
 test('an admin picks managers and supervisors from active people of that role', async () => {
-  const { user, data: d } = show(<ProjectSettings projectId="p" onClose={() => {}} />, data())
+  const old = makeData().projects.map((p) => ({ ...p, managers: [], supervisors: [] }))
+  const { user, data: d } = show(<ProjectSettings projectId="p" onClose={() => {}} />, data({ projects: old }))
   expect(screen.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Mia', 'Sam'])
   await user.click(screen.getByRole('checkbox', { name: 'Sam' }))
   expect(d.actions.saveProject).toHaveBeenCalledWith(d.projects[0], { supervisors: ['sam@example.com'] })

@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
+import { makeCan, STARTING_ROLES } from '../src/logic/access.js'
 import { DataContext, SessionContext, ToastContext } from '../src/data/contexts.js'
 import { OpenContext } from '../src/popups/open.js'
 
@@ -11,11 +12,14 @@ export const work = (unitId, tradeId, more) => ({
 const unit = (id, more) => ({ id, label: id, building: '', title: 'Unit ' + id, rect: { x: 10, y: 10, w: 100, h: 80 }, mock: false, pm: [], sup: [], ...more })
 
 /** One project, two units: 1A has Block works done and Plastering at 2 of 3 steps; 2A has Painting open. */
-export function makeData(more = {}) {
-  const role = more.role ?? 'admin'
+export function makeData({ role = 'admin', rules, ...more } = {}) {
+  const member = { id: 'me@example.com', name: 'Me', role }
+  const people = role === 'none' ? [] : [member.id]
+  const roles = STARTING_ROLES.map((r) => (r.id === role ? { ...r, rules: { ...r.rules, ...rules } } : r))
   const data = {
-    member: { id: 'me@example.com', name: 'Me', role },
-    projects: [{ id: 'p', name: 'Alpha', description: 'Two units', unitWord: 'villa', managers: [], supervisors: [], planWidth: 700, planHeight: 400 }],
+    member,
+    roles,
+    projects: [{ id: 'p', name: 'Alpha', description: 'Two units', unitWord: 'villa', people, planWidth: 700, planHeight: 400 }],
     contractors: [{ id: 'c1', name: 'Ann Lee' }, { id: 'c2', name: 'Bob Roy' }],
     units: { p: [unit('1A'), unit('2A')] },
     trades: {
@@ -34,10 +38,6 @@ export function makeData(more = {}) {
         work('2A', 'paint'),
       ],
     },
-    can: {
-      admin: role === 'admin', contractors: role !== 'supervisor' && role !== 'none',
-      edit: () => role === 'admin' || role === 'manager', tick: () => role !== 'none', comment: () => role !== 'none',
-    },
     actions: new Proxy({}, { get: (t, k) => (t[k] ??= vi.fn()) }),
     online: true,
     waiting: false,
@@ -48,6 +48,9 @@ export function makeData(more = {}) {
     useImage: () => null,
     ...more,
   }
+  const can = makeCan(member, roles, data.projects)
+  // until every screen asks with may()
+  data.can = { ...can, edit: (p) => can.may('works', p), tick: (p) => can.may('tick', p), comment: (p) => can.may('comment', p), contractors: can.may('contractorList') }
   return data
 }
 
