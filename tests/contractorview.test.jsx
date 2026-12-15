@@ -17,7 +17,7 @@ test('counts pending works and opens a unit', async () => {
   data.works.p[4].contractorIds = ['c1']
   const { user, onUnit } = start(data)
   const card = within(screen.getByRole('article', { name: 'Ann Lee' }))
-  expect(card.getByText('1 pending / 3')).toBeVisible()
+  expect(card.getByText('1 of 3 left')).toBeVisible()
   await user.click(card.getByRole('button', { name: '2A, Painting' }))
   expect(onUnit).toHaveBeenCalledWith('2A')
 })

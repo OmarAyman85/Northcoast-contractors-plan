@@ -46,7 +46,7 @@ test('each step shows its own contractor and deadline', async () => {
   const popup = within(screen.getByRole('dialog', { name: 'Plastering' }))
   expect(popup.getByRole('group', { name: 'First fix' })).toHaveTextContent('Ann Lee')
   expect(popup.getByRole('group', { name: 'Final ceiling' })).toHaveTextContent('Bob Roy')
-  expect(popup.getByRole('group', { name: 'Final walls' })).toHaveTextContent(/Late \d+ d/)
+  expect(popup.getByRole('group', { name: 'Final walls' })).toHaveTextContent(/Late \d+ days/)
 })
 
 describe('roles', () => {
@@ -56,6 +56,7 @@ describe('roles', () => {
     await openWork(user, 'Block works')
     expect(screen.queryByLabelText('Deadline')).toBeNull()
     expect(screen.queryByLabelText('Contractor')).toBeNull()
+    expect(screen.queryByLabelText('Weight')).toBeNull()
     await user.type(screen.getByLabelText('Comment'), 'Looks good{Enter}')
     expect(data.actions.addComment).toHaveBeenCalledWith('p', { unitId: '1A', tradeId: 'block', text: 'Looks good' })
   })
@@ -117,7 +118,7 @@ describe('deadline field', () => {
   test('closing the popup right after choosing a date still saves it', async () => {
     const { data, input, user } = await field()
     fireEvent.change(input, { target: { value: '2026-12-20' } })
-    await user.click(screen.getAllByRole('button', { name: 'Close' }).at(-1))
+    await user.click(screen.getByRole('button', { name: 'Back' }))
     expect(data.actions.setDeadline).toHaveBeenCalledOnce()
   })
   test('someone else’s update does not replace what is being typed', async () => {
@@ -134,10 +135,11 @@ test('comments can be deleted by their author or an admin', async () => {
   const { user, rerender } = start({ role: 'supervisor', useComments: () => comments })
   await user.click(screen.getByRole('button', { name: 'Notes (1)' }))
   expect(screen.getByText('a note')).toBeVisible()
-  expect(screen.queryByRole('button', { name: 'delete' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
   const admin = makeData({ useComments: () => comments })
   rerender(ui, admin)
-  await user.click(screen.getByRole('button', { name: 'delete' }))
+  await user.click(screen.getByRole('button', { name: 'Delete' }))
+  await user.click(screen.getByRole('button', { name: 'Tap again to delete' }))
   expect(admin.actions.deleteComment).toHaveBeenCalledWith('p', comments[0])
 })
 test('team names are added and removed', async () => {
@@ -149,4 +151,13 @@ test('team names are added and removed', async () => {
   expect(data.actions.addTeamName).toHaveBeenCalledWith('p', data.units.p[0], 'sup', 'Sam')
   await user.click(screen.getByRole('button', { name: 'Remove Zed' }))
   expect(data.actions.removeTeamName).toHaveBeenCalledWith('p', data.units.p[0], 'pm', 'Zed')
+})
+test('a work’s weight is set in its popup, by editors only', async () => {
+  const { user, data } = start()
+  await openWork(user, 'Block works')
+  const input = screen.getByLabelText('Weight')
+  expect(input).toHaveValue(3)
+  await user.clear(input)
+  await user.type(input, '6{Enter}')
+  expect(data.actions.setWeight).toHaveBeenCalledWith('p', data.trades.p[0], '6')
 })

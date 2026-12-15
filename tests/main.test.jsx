@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import { beforeEach, expect, test } from 'vitest'
 import { Main } from '../src/App.jsx'
 import { readyProjects } from '../src/data/DataProvider.jsx'
@@ -10,12 +10,22 @@ beforeEach(() => navigate('p'))
 test('a project deleted by someone else closes its screens instead of crashing', async () => {
   const { user, rerender } = show(<Main />)
   await user.click(screen.getByRole('button', { name: 'Menu' }))
-  await user.click(screen.getByRole('button', { name: 'Category weights' }))
-  expect(screen.getByRole('dialog', { name: 'Category weights' })).toBeVisible()
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Weights' }))
+  expect(screen.getByRole('dialog', { name: 'Weights' })).toBeVisible()
   rerender(<Main />, makeData({ projects: [] }))
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.getByText(/No projects yet/)).toBeVisible()
   await act(() => new Promise((r) => setTimeout(r, 50)))
+})
+test('the top bar stays on every screen, and only admins see People', async () => {
+  const links = () => within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('button').map((b) => b.textContent)
+  const { user, rerender } = show(<Main />)
+  expect(links()).toEqual(['⌂ Home', '💬 Chat', 'History', 'People'])
+  await user.click(screen.getByRole('button', { name: '⌂ Home' }))
+  expect(screen.getByRole('button', { name: '⌂ Home' })).toHaveAttribute('aria-current', 'page')
+  expect(screen.getByText('Choose a project')).toBeVisible()
+  rerender(<Main />, makeData({ role: 'manager' }))
+  expect(links()).toEqual(['⌂ Home', '💬 Chat', 'History'])
 })
 test('a project appears only when all its parts have arrived', () => {
   const parts = { units: { a: [], b: [] }, works: { a: [], b: [] }, trades: { a: [] } }

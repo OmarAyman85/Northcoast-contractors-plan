@@ -21,6 +21,7 @@ export default function ProjectEditor({ onClose }) {
   const [rect, setRect] = useState(null)
   const [label, setLabel] = useState('')
   const [error, setError] = useState('')
+  const [leaving, setLeaving] = useState(false)
   const word = text.unitWord.trim() || 'unit'
 
   const choose = async (e) => {
@@ -58,7 +59,7 @@ export default function ProjectEditor({ onClose }) {
   const create = () => {
     const name = text.name.trim()
     if (!name) return setError('Enter a project name.')
-    if (!plan) return setError('Attach the master plan image first.')
+    if (!plan) return setError('Add the picture of the master plan first.')
     if (!units.length) return setError('Mark at least one unit on the plan.')
     const works = text.works.split(',').map((w) => w.trim()).filter(Boolean)
     const id = actions.createProject({
@@ -70,17 +71,26 @@ export default function ProjectEditor({ onClose }) {
     onClose()
     navigate(id)
   }
+  // a tap outside must not throw away a marked plan
+  const leave = () => {
+    if (!plan && !text.name.trim()) return onClose()
+    setLeaving(true)
+    return false
+  }
   const field = (name, title, placeholder) => (
     <label className="fl"><span>{title}</span><input className="fi" dir="auto" maxLength={300} placeholder={placeholder} value={text[name]} onChange={(e) => setText({ ...text, [name]: e.target.value })} /></label>
   )
   return (
-    <Popup title="Add project" onClose={onClose} wide>
+    <Popup title="Add project" onClose={leave} wide>
       <div className="form">
+        <h3 className="sec">1. Details</h3>
         {field('name', 'Name', 'Project name, e.g. Palm Hills')}
         {field('description', 'Description', 'Short description (optional)')}
         {field('unitWord', 'What do you call one unit? (villa, building...)', 'villa, building, entrance...')}
-        {field('works', 'Works for every unit (comma separated, editable later)')}
-        <label className="fl"><span>Attach the master plan image</span><input className="fi" type="file" accept="image/*" onChange={choose} /></label>
+        <h3 className="sec">2. Works</h3>
+        {field('works', 'Works for every unit, with a comma between them. You can change them later.')}
+        <h3 className="sec">3. Plan</h3>
+        <label className="fl"><span>Picture of the master plan</span><input className="fi" type="file" accept="image/*" onChange={choose} /></label>
         {plan && (
           <>
             <p className="hint">Mark each {word} on the plan: tap one corner, then the opposite corner, then type its name.</p>
@@ -115,6 +125,15 @@ export default function ProjectEditor({ onClose }) {
         <p className="err" role="alert">{error}</p>
         <button className="big" type="button" onClick={create}>Create project</button>
       </div>
+      {leaving && (
+        <Popup title="Leave without creating?" onClose={() => setLeaving(false)}>
+          <div className="form">
+            <p>What you entered for this project will be lost.</p>
+            <button className="big" type="button" onClick={() => setLeaving(false)}>Keep editing</button>
+            <button className="ghost" type="button" onClick={onClose}>Leave</button>
+          </div>
+        </Popup>
+      )}
     </Popup>
   )
 }

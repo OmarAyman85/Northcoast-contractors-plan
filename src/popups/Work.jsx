@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useData, useRun } from '../data/contexts.js'
 import { daysLeft, todayIso } from '../logic/dates.js'
-import { AddRow, ContractorInput, DateInput } from '../ui/fields.jsx'
+import { AddRow, ContractorInput, DateInput, SavedInput } from '../ui/fields.jsx'
 import { Chevron } from '../ui/icons.jsx'
 import Popup from '../ui/Popup.jsx'
 import { DueTag, PostponedTag } from '../ui/Tags.jsx'
@@ -66,20 +66,23 @@ function Step({ projectId, work }) {
 }
 
 export default function Work({ projectId, unit, row, comments, blocked, onClose }) {
-  const { actions, can } = useData()
+  const { projects, trades, actions, can } = useData()
   const run = useRun()
+  const trade = trades[projectId].find((t) => t.id === row.tradeId)
   const left = row.steps.filter((s) => !s.done).map((s) => s.step)
   const addSteps = (names) => run(() => actions.addSteps(projectId, unit, row, names))
   return (
     <Popup title={row.name} subtitle={unit.title} onClose={onClose}>
       <div className="form">
         {blocked && left.length > 0 && <p className="ban" role="status">Finish all steps first. Left: {left.join(', ')}</p>}
+        {can.edit(projectId) && <p className="hint">Changes save by themselves.</p>}
+        <h3 className="sec">{row.hasSteps ? 'Steps' : 'Contractor and dates'}</h3>
         {row.hasSteps ? row.steps.map((s) => <Step key={s.id} projectId={projectId} work={s} />) : <Fields projectId={projectId} work={row.steps[0]} />}
         {can.edit(projectId) && (
           <div className="steps">
             {!row.hasSteps && (
               <>
-                <span className="sub">Split this work into steps:</span>
+                <h3 className="sec">Split into steps</h3>
                 <div className="chips">
                   <button className="chip" type="button" onClick={() => addSteps(['First fix', 'Second fix', 'Final fix'])}>+ First, Second, Final fix</button>
                   <button className="chip" type="button" onClick={() => addSteps(['First fix', 'Final fix'])}>+ First, Final fix</button>
@@ -89,7 +92,16 @@ export default function Work({ projectId, unit, row, comments, blocked, onClose 
             <AddRow label="Add step" placeholder="Add your own step" onAdd={(name) => addSteps([name])} />
           </div>
         )}
-        <div className="fl"><span>Comments – everyone sees name and time</span></div>
+        {can.edit(projectId) && trade && (
+          <>
+            <h3 className="sec">Weight in the progress</h3>
+            <label className="prow wt">
+              <span className="sub">How much {trade.name} counts, in all of {projects.find((p) => p.id === projectId).name}</span>
+              <SavedInput type="number" min="0" step="any" inputMode="decimal" aria-label="Weight" value={trade.weight} onSave={(v) => run(() => actions.setWeight(projectId, trade, v))} />
+            </label>
+          </>
+        )}
+        <h3 className="sec">Comments <small>everyone sees the name and time</small></h3>
         <Comments projectId={projectId} unitId={unit.id} tradeId={row.tradeId} list={comments} />
       </div>
     </Popup>

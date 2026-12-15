@@ -6,8 +6,6 @@ import { buildRows, unitFlags } from '../logic/progress.js'
 import Unit from '../popups/Unit.jsx'
 import { useOpen } from '../popups/open.js'
 import { navigate } from '../ui/history.js'
-import { Dots } from '../ui/icons.jsx'
-import SyncBadge from '../ui/SyncBadge.jsx'
 import ContractorView from './ContractorView.jsx'
 import PlanView from './PlanView.jsx'
 import WeekView from './WeekView.jsx'
@@ -45,7 +43,7 @@ function Photo({ project, slot, index, plan }) {
 const TABS = [['plan', 'Plan'], ['contractors', 'By contractor'], ['week', 'This week']]
 
 export default function Project({ projectId, tab }) {
-  const { projects, units, works, trades, online, waiting, useImage } = useData()
+  const { projects, units, works, trades, can, useImage } = useData()
   const open = useOpen()
   const [unitId, setUnitId] = useState(null)
   const project = projects.find((p) => p.id === projectId)
@@ -71,15 +69,9 @@ export default function Project({ projectId, tab }) {
     <main className="app">
       <div className="lside">
         <div className="hero">{['photo1', 'photo2', 'photo3'].map((slot, i) => <Photo key={slot} project={project} slot={slot} index={i} plan={plan} />)}</div>
-        <div className="chips" id="qa">
-          <button className="chip" type="button" onClick={() => navigate(null)}>⌂ Home</button>
-          <button className="chip" type="button" onClick={() => open('chat')}>💬 Chat</button>
-          <button className="chip" type="button" onClick={() => open('history')}>History</button>
-        </div>
         <div className="top">
           <div className="tt"><h1 dir="auto">{project.name}</h1><div className="sub2" dir="auto">{project.description}</div></div>
-          <SyncBadge online={online} waiting={waiting} />
-          <button className="ib" type="button" aria-label="Menu" onClick={() => open('menu', { projectId })}><Dots /></button>
+          {can.edit(projectId) && <button className="chip" type="button" onClick={() => open('weights', { projectId })}>Weights</button>}
         </div>
         {projects.length > 1 && (
           <div className="seg" id="proj" role="group" aria-label="Project">

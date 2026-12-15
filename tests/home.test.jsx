@@ -19,10 +19,9 @@ test('opens the project', async () => {
   await user.click(screen.getByRole('button', { name: /Alpha/ }))
   expect(location.hash).toBe('#/p/plan')
 })
-test('only admins can add projects and see people', () => {
+test('only admins can add projects', () => {
   show(<Home />, makeData({ role: 'manager' }))
   expect(screen.queryByRole('button', { name: '+ Add project' })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'People' })).toBeNull()
 })
 test('an empty start tells each person what to do', () => {
   show(<Home />, makeData({ projects: [], role: 'manager' }))
@@ -39,7 +38,7 @@ test('signing out with unsent changes asks first', async () => {
 })
 test('a supervisor’s menu has no editing items', () => {
   show(<Menu projectId="p" onClose={() => {}} />, makeData({ role: 'supervisor' }))
-  for (const name of [/Reset all dates/, /Category weights/, /backup/i, /People/, /Delete/, /settings/])
+  for (const name of [/Reset all dates/, /Weights/, /backup/i, /People/, /Delete/, /settings/])
     expect(screen.queryByRole('button', { name })).toBeNull()
   expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible()
 })

@@ -3,8 +3,6 @@ import { todayIso } from '../logic/dates.js'
 import { buildRows, percentOf, projectProgress, unitFlags } from '../logic/progress.js'
 import { useOpen } from '../popups/open.js'
 import { navigate } from '../ui/history.js'
-import { Dots } from '../ui/icons.jsx'
-import SyncBadge from '../ui/SyncBadge.jsx'
 
 function Card({ project, index }) {
   const { units, works, trades, useImage } = useData()
@@ -34,23 +32,13 @@ function Card({ project, index }) {
 }
 
 export default function Home() {
-  const { member, projects, can, online, waiting } = useData()
+  const { member, projects, can } = useData()
   const open = useOpen()
   return (
     <main className="hm" id="home">
       <div className="box">
-        <img className="lgo" src={import.meta.env.BASE_URL + 'logo.png'} alt="SCAS Residential" />
         <div className="hh">
           <div><div className="sub">Welcome</div><h1 dir="auto">{member.name}</h1></div>
-          <div className="hb">
-            <SyncBadge online={online} waiting={waiting} />
-            <button className="ib" type="button" aria-label="Menu" onClick={() => open('menu')}><Dots /></button>
-          </div>
-        </div>
-        <div className="chrow">
-          <button className="chip" type="button" onClick={() => open('chat')}>💬 Team chat</button>
-          <button className="chip" type="button" onClick={() => open('history')}>{can.admin ? 'Change log · all' : 'My changes'}</button>
-          {can.admin && <button className="chip" type="button" onClick={() => open('people')}>People</button>}
           {can.admin && <button className="chip" type="button" onClick={() => open('newProject')}>+ Add project</button>}
         </div>
         {projects.length ? <p className="sub">Choose a project</p> : (

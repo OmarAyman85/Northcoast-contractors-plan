@@ -1,4 +1,5 @@
 import { useData } from '../data/contexts.js'
+import ConfirmButton from '../ui/ConfirmButton.jsx'
 import { AddRow } from '../ui/fields.jsx'
 import { ago } from '../logic/dates.js'
 
@@ -10,7 +11,7 @@ export function Messages({ list, canDelete, onDelete }) {
         <div className="msg" key={m.id}>
           <div className="by">
             <b dir="auto">{m.name}</b><span>· {ago(m.at)}</span>
-            {canDelete(m) && <button className="lk" type="button" onClick={() => onDelete(m)}>delete</button>}
+            {canDelete(m) && <ConfirmButton className="lk" label="Delete" confirmLabel="Tap again to delete" onConfirm={() => onDelete(m)} />}
           </div>
           <div className="tx" dir="auto">{m.text}</div>
         </div>

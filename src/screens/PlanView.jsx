@@ -11,7 +11,7 @@ const DONE = '#1d5f8e', ACTIVE = '#a9c9df', OPEN = '#e0a020', ABSENT = '#c5ced6'
 export function fillFor(rows, { trade, mode, contractors, mains }) {
   if (trade) {
     const row = rows.find((r) => r.tradeId === trade)
-    if (!row) return { color: ABSENT, label: 'n/a' }
+    if (!row) return { color: ABSENT, label: 'none' }
     if (row.done) return { color: DONE, label: 'done' }
     const name = contractors.find((c) => c.id === row.contractorIds[0])?.name
     return name ? { color: ACTIVE, label: name.split(' ')[0] } : { color: OPEN, label: '—' }
@@ -55,12 +55,12 @@ export default function PlanView({ project, onUnit, selected }) {
     ? [[DONE, 'Done'], [ACTIVE, 'In progress (contractor name)'], [OPEN, 'Not assigned'], [ABSENT, 'Not on this ' + project.unitWord]]
     : mode === 'progress'
       ? BANDS.map((c, i) => [c, ['0–19%', '20–39%', '40–59%', '60%+'][i]])
-      : [...mains.map((c, i) => [PEOPLE[i % PEOPLE.length], nameOf(c)]), [NOBODY, 'Unassigned']]
+      : [...mains.map((c, i) => [PEOPLE[i % PEOPLE.length], nameOf(c)]), [NOBODY, 'Not assigned']]
 
   return (
     <section className="view" id="v-plan">
-      <div className="chips" id="chips" role="group" aria-label="Trade">
-        {[{ id: null, name: 'All trades' }, ...trades[id]].map((t) => (
+      <div className="chips" id="chips" role="group" aria-label="Work">
+        {[{ id: null, name: 'All works' }, ...trades[id]].map((t) => (
           <button className="chip" type="button" key={t.id} aria-pressed={trade === t.id} onClick={() => setTrade(t.id)}>{t.name}</button>
         ))}
       </div>
@@ -74,7 +74,7 @@ export default function PlanView({ project, onUnit, selected }) {
           </div>
         </div>
       )}
-      <p className="hint">{wide && <span className="swipe">Swipe the plan sideways to see everything. </span>}Tap {article(project.unitWord)} to open its trades.</p>
+      <p className="hint">{wide && <span className="swipe">Swipe the plan sideways to see everything. </span>}Tap {article(project.unitWord)} to see its works.</p>
       <div className="pb">
         <div className="plan" style={{ minWidth: wide ? 640 : undefined, aspectRatio: `${project.planWidth}/${project.planHeight}` }}>
           {image && <img src={image} alt={project.name + ' master plan'} />}

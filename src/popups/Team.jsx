@@ -8,7 +8,7 @@ export default function Team({ projectId, unit, onClose }) {
   const edit = can.edit(projectId)
   return (
     <Popup title="Team · مدير المشروع / المشرف" subtitle={unit.title} onClose={onClose}>
-      {[['PM', 'pm'], ['Supervisor', 'sup']].map(([label, field]) => (
+      {[['Project manager', 'pm'], ['Supervisor', 'sup']].map(([label, field]) => (
         <div className="tl" key={field}>
           <h3>{label}</h3>
           {unit[field].map((name) => (

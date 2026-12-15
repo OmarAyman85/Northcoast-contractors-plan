@@ -1,8 +1,10 @@
 import { PROBLEM } from '../logic/progress.js'
 
+export const days = (n) => `${n} day${n === 1 ? '' : 's'}`
+
 export function DueTag({ left }) {
   if (left === null || left > 3) return null
-  return left < 0 ? <span className="tag bad">Late {-left} d</span> : <span className="tag amb">{left ? `Due in ${left} d` : 'Due today'}</span>
+  return left < 0 ? <span className="tag bad">Late {days(-left)}</span> : <span className="tag amb">{left ? `Due in ${days(left)}` : 'Due today'}</span>
 }
 export function PostponedTag({ times }) {
   if (!times) return null

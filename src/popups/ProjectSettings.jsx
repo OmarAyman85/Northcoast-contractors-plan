@@ -41,9 +41,12 @@ export default function ProjectSettings({ projectId, onClose }) {
   return (
     <Popup title="Project settings" subtitle={project.name} onClose={onClose}>
       <div className="form">
+        <p className="hint">Changes save by themselves.</p>
+        <h3 className="sec">Details</h3>
         {field('Name', 'name', true)}
         {field('Description', 'description')}
         {field('What do you call one unit? (villa, building...)', 'unitWord', true)}
+        {can.admin && <h3 className="sec">Who works on this project</h3>}
         {can.admin && <Access project={project} />}
       </div>
     </Popup>

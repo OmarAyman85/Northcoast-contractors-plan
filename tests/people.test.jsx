@@ -66,6 +66,8 @@ test('changes a role and switches a person off, but never yourself', async () =>
   const { user, data: d } = show(<People onClose={() => {}} />, data())
   const row = (name) => within(screen.getByRole('group', { name }))
   await user.selectOptions(row('Mia').getByLabelText('Role of Mia'), 'supervisor')
+  expect(d.actions.updateMember).not.toHaveBeenCalled()
+  await user.click(row('Mia').getByRole('button', { name: 'Make Mia supervisor' }))
   expect(d.actions.updateMember).toHaveBeenCalledWith(members[1], { role: 'supervisor' })
   await user.click(row('Sam').getByRole('button', { name: 'Switch off' }))
   await user.click(row('Sam').getByRole('button', { name: 'Tap again to switch off' }))

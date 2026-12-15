@@ -25,18 +25,21 @@ export default function Menu({ projectId, onClose }) {
   return (
     <Popup title="Menu" onClose={onClose}>
       <div className="lgi first"><b dir="auto">{member.name}</b><span className="role">{member.role}</span><small>{member.id}</small></div>
-      {can.admin && item('People', 'people')}
-      {can.admin && item('+ Add project', 'newProject')}
+      {project && <h3 className="sec">{project.name}</h3>}
       {edit && item('Project settings', 'projectSettings')}
-      {edit && item('Category weights', 'weights')}
+      {edit && item('Weights', 'weights')}
+      {project && <button className="mi" type="button" onClick={exportCalendar}>Add deadlines to my calendar</button>}
       {edit && (
-        <ConfirmButton className="mi" label={`Reset all dates · ${project.name}`} confirmLabel={`Tap again to reset every date in ${project.name}`}
+        <ConfirmButton className="mi risk" label={`Reset all dates · ${project.name}`} confirmLabel={`Tap again to reset every date in ${project.name}`}
           onConfirm={() => run(() => actions.clearDates(projectId, works[projectId])) && onClose()} />
       )}
-      {project && <button className="mi" type="button" onClick={exportCalendar}>Export deadlines to calendar</button>}
+      {can.admin && project && <button className="mi risk" type="button" onClick={() => open('deleteProject', { projectId })}>Delete project · {project.name}</button>}
+      {can.admin && <h3 className="sec">Whole app</h3>}
+      {can.admin && item('People', 'people')}
+      {can.admin && item('+ Add project', 'newProject')}
       {can.admin && item('Download backup', 'backup')}
       {can.admin && item('Restore backup', 'restore')}
-      {can.admin && project && item(`Delete project · ${project.name}`, 'deleteProject')}
+      <h3 className="sec">Your account</h3>
       <button className="mi" type="button" onClick={() => (waiting ? setLeaving(true) : signOut())}>Sign out</button>
       {leaving && (
         <Popup title="Sign out?" onClose={() => setLeaving(false)}>

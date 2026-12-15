@@ -16,11 +16,13 @@ test('sends a message', async () => {
 })
 test('people delete their own messages, admins any', async () => {
   const { user, data, rerender } = show(<Chat onClose={() => {}} />, makeData({ role: 'manager', useChat: () => messages }))
-  expect(screen.getAllByRole('button', { name: 'delete' })).toHaveLength(1)
-  await user.click(screen.getByRole('button', { name: 'delete' }))
+  expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(1)
+  await user.click(screen.getByRole('button', { name: 'Delete' }))
+  expect(data.actions.deleteChat).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Tap again to delete' }))
   expect(data.actions.deleteChat).toHaveBeenCalledWith(messages[1])
   rerender(<Chat onClose={() => {}} />, makeData({ useChat: () => messages }))
-  expect(screen.getAllByRole('button', { name: 'delete' })).toHaveLength(2)
+  expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(2)
 })
 test('history names the person and the project, even a deleted one', () => {
   const useLog = () => [
@@ -28,11 +30,11 @@ test('history names the person and the project, even a deleted one', () => {
     { id: 'b', projectId: 'gone', by: 'x', name: 'Zed', text: 'deleted project Old', at: null },
   ]
   const { rerender } = show(<History onClose={() => {}} />, makeData({ useLog }))
-  expect(screen.getByRole('dialog', { name: 'Change log' })).toBeVisible()
+  expect(screen.getByRole('dialog', { name: 'History' })).toBeVisible()
   expect(screen.getByText('Zed · Alpha · just now')).toBeVisible()
   expect(screen.getByText('Zed · just now')).toBeVisible()
   rerender(<History onClose={() => {}} />, makeData({ role: 'supervisor', useLog }))
-  expect(screen.getByRole('dialog', { name: 'My changes' })).toBeVisible()
+  expect(screen.getByText('Your latest 100 changes')).toBeVisible()
 })
 test('new messages keep working when the browser’s scrolling returns a promise', () => {
   Element.prototype.scrollIntoView = () => Promise.resolve()

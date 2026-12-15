@@ -1,0 +1,26 @@
+import { useData } from '../data/contexts.js'
+import { useOpen } from '../popups/open.js'
+import { navigate } from './history.js'
+import { Dots } from './icons.jsx'
+import SyncBadge from './SyncBadge.jsx'
+
+/** projectId: the open project, undefined on the home screen */
+export default function NavBar({ projectId }) {
+  const { can, online, waiting } = useData()
+  const open = useOpen()
+  return (
+    <header className="nb">
+      <div className="nbi">
+        <button className="lgb" type="button" onClick={() => navigate(null)}><img className="lgo" src={import.meta.env.BASE_URL + 'logo.png'} alt="SCAS Residential" /></button>
+        <nav aria-label="Main">
+          <button className="chip" type="button" aria-current={projectId ? undefined : 'page'} onClick={() => navigate(null)}>⌂ Home</button>
+          <button className="chip" type="button" onClick={() => open('chat')}>💬 Chat</button>
+          <button className="chip" type="button" onClick={() => open('history')}>History</button>
+          {can.admin && <button className="chip wide" type="button" onClick={() => open('people')}>People</button>}
+        </nav>
+        <SyncBadge online={online} waiting={waiting} />
+        <button className="ib" type="button" aria-label="Menu" onClick={() => open('menu', { projectId })}><Dots /></button>
+      </div>
+    </header>
+  )
+}

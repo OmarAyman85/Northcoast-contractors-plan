@@ -4,12 +4,12 @@ Production build against the local emulators, in desktop Chrome driven by a scri
 
 | Step | Result |
 |---|---|
-| Open once, go offline, reload | App opens, badge "Offline" |
-| Tick a step and comment while offline | Both shown, badge "Offline, changes saved on this device" |
+| Open once, go offline, reload | App opens, badge "No internet" |
+| Tick a step and comment while offline | Both shown, badge "No internet. Your changes are kept here and sent later" |
 | Close the tab, reopen while still offline | Both still there |
-| Go online | Both reach a second browser, badge "Synced" |
+| Go online | Both reach a second browser, no badge |
 | Change offline, admin switches the person off, reconnect | Signed out, the notice names the unsaved change, project data removed from the device |
-| Wi-Fi connected but the database unreachable | Badge "Connecting…", then "Offline", then "Synced" once it answers |
+| Wi-Fi connected but the database unreachable | Badge "Connecting…", then "No internet", then no badge once it answers |
 | Connection cut while leftover changes are being checked | Checked again on reconnect, nothing reported wrongly |
 
 All rows were run on the final code, after the fixes from the review.

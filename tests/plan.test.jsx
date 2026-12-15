@@ -19,7 +19,7 @@ describe('unit colours', () => {
     ['done', rowsWith(1, 1), '#1d5f8e'],
     ['Ann', rowsWith(0, 1, { contractorIds: ['c1'] }), '#a9c9df'],
     ['—', rowsWith(0, 1), '#e0a020'],
-    ['n/a', [], '#c5ced6'],
+    ['none', [], '#c5ced6'],
   ])('one trade shows "%s"', (label, rows, color) => {
     expect(fill(rows, { trade: 't' })).toEqual({ color, label })
   })
@@ -46,10 +46,6 @@ test('a late or often postponed unit is marked', () => {
   expect(screen.getByRole('button', { name: /Unit 1A.*late or problem/ })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /Unit 2A.*late or problem/ })).toBeInTheDocument()
 })
-test('the button row holds only Home, Chat and History', () => {
-  start()
-  expect(within(document.getElementById('qa')).getAllByRole('button').map((b) => b.textContent)).toEqual(['⌂ Home', '💬 Chat', 'History'])
-})
 test('photos can be changed only by people who can edit', () => {
   start(makeData({ role: 'supervisor' }))
   expect(screen.queryByRole('button', { name: /Change photo/ })).toBeNull()
@@ -57,6 +53,6 @@ test('photos can be changed only by people who can edit', () => {
 test('choosing a trade relabels the units', async () => {
   const { user } = start()
   await user.click(screen.getByRole('button', { name: 'Painting' }))
-  expect(within(screen.getByRole('button', { name: /Unit 1A/ })).getByText('n/a')).toBeInTheDocument()
+  expect(within(screen.getByRole('button', { name: /Unit 1A/ })).getByText('none')).toBeInTheDocument()
   expect(within(screen.getByRole('button', { name: /Unit 2A/ })).getByText('—')).toBeInTheDocument()
 })

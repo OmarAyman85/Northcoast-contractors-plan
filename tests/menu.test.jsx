@@ -6,7 +6,7 @@ import { makeData, show } from './helpers.jsx'
 
 vi.mock('../src/ui/download.js', () => ({ download: vi.fn() }))
 beforeEach(() => void download.mockReset())
-const tap = (user) => user.click(screen.getByRole('button', { name: 'Export deadlines to calendar' }))
+const tap = (user) => user.click(screen.getByRole('button', { name: 'Add deadlines to my calendar' }))
 
 test('exports the project’s deadlines as a calendar file', async () => {
   const data = makeData()

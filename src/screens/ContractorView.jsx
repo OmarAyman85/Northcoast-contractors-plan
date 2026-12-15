@@ -20,7 +20,7 @@ function Card({ group, onUnit }) {
             {contractor.name} {can.contractors && <button className="lk" type="button" aria-label={'Rename ' + contractor.name} onClick={() => setRenaming(true)}>✎</button>}
           </span>
         )}
-        <small>{pending ? `${pending} pending / ${total}` : `all ${total} done`}</small>
+        <small>{pending ? `${pending} of ${total} left` : `all ${total} done`}</small>
       </h3>
       {jobs.map(({ trade, units }) => (
         <div className="job" key={trade.id}>
@@ -43,7 +43,7 @@ export default function ContractorView({ projectId, onUnit }) {
   const find = text.trim().toLowerCase()
   const groups = groupByContractor(works[projectId], trades[projectId], units[projectId], contractors).filter((g) =>
     [g.contractor.name, ...g.jobs.flatMap((j) => [j.trade.name, ...j.units.map((u) => u.unit.label)])].some((s) => s.toLowerCase().includes(find)))
-  const label = `Search by contractor, trade or ${word}`
+  const label = `Search by contractor, work or ${word}`
   return (
     <section className="view enter">
       <label className="sub" htmlFor="q">{label}</label>

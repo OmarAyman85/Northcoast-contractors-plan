@@ -2,6 +2,7 @@ import { useData } from '../data/contexts.js'
 import { daysLeft, dueStatus, todayIso } from '../logic/dates.js'
 import { PROBLEM } from '../logic/progress.js'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
+import { days } from '../ui/Tags.jsx'
 
 export default function WeekView({ projectId, onUnit }) {
   const { works, trades, units, contractors, can, actions } = useData()
@@ -16,12 +17,12 @@ export default function WeekView({ projectId, onUnit }) {
   })
   const sections = [
     ['Problems · postponed 3 times or more', 'bad', list.filter((x) => x.work.postponed >= PROBLEM), (x) => `${x.work.postponed}×`],
-    ['Overdue', 'bad', list.filter((x) => x.status === 'late'), (x) => `${-x.left} d`],
-    ['Due within 3 days', 'warn', list.filter((x) => x.status === 'soon'), (x) => (x.left ? `${x.left} d` : 'today')],
+    ['Overdue', 'bad', list.filter((x) => x.status === 'late'), (x) => days(-x.left)],
+    ['Due within 3 days', 'warn', list.filter((x) => x.status === 'soon'), (x) => (x.left ? days(x.left) : 'today')],
   ].filter(([, , items]) => items.length)
   return (
     <section className="view enter">
-      {can.edit(projectId) && (
+      {sections.length > 0 && can.edit(projectId) && (
         <ConfirmButton label="Reset all dates and problems" onConfirm={() => actions.clearDates(projectId, works[projectId])} />
       )}
       {!sections.length && <p className="empty">Nothing urgent. No late, postponed or due-soon works.</p>}

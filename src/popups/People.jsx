@@ -67,6 +67,7 @@ export default function People({ onClose }) {
   const { error, setError, busy, create } = useAccount()
   const [ready, setReady] = useState(null) // {name, id, password}: to pass on to the person
   const [renewing, setRenewing] = useState(null)
+  const [change, setChange] = useState(null) // {id, role}: chosen, not confirmed yet
   const add = (e) => {
     e.preventDefault()
     const form = e.target
@@ -86,13 +87,20 @@ export default function People({ onClose }) {
   }
   return (
     <Popup title="People" onClose={onClose}>
-      <p className="hint">Create an email and password for each person and give it to them. The email does not have to be a real one. Pick their projects in Project settings.</p>
+      <h3 className="sec">Who can use the app</h3>
       {list?.map((m) => {
         const self = m.id === member.id
         return (
           <div className={'lgi urow' + (m.active ? '' : ' off')} role="group" aria-label={m.name} key={m.id}>
             <div className="who"><b dir="auto">{m.name}</b><small>{m.id}{!m.active && ' · switched off'}{self && ' · you'}</small></div>
-            <select aria-label={'Role of ' + m.name} value={m.role} disabled={self} onChange={(e) => actions.updateMember(m, { role: e.target.value })}><Roles /></select>
+            <select aria-label={'Role of ' + m.name} value={change?.id === m.id ? change.role : m.role} disabled={self}
+              onChange={(e) => setChange(e.target.value === m.role ? null : { id: m.id, role: e.target.value })}><Roles /></select>
+            {change?.id === m.id && (
+              <>
+                <button className="send" type="button" onClick={() => { actions.updateMember(m, { role: change.role }); setChange(null) }}>Make {m.name} {change.role}</button>
+                <button className="lk" type="button" onClick={() => setChange(null)}>Cancel</button>
+              </>
+            )}
             {!self && <button className="lk" type="button" onClick={() => setRenewing(m)}>New password</button>}
             {!self && (m.active
               ? <ConfirmButton className="lk" label="Switch off" confirmLabel="Tap again to switch off" onConfirm={() => actions.updateMember(m, { active: false })} />
@@ -102,6 +110,8 @@ export default function People({ onClose }) {
       })}
       {ready && <p className="ban" role="status">Give {ready.name} this email and password: {ready.id} · {ready.password}</p>}
       <form className="form" onSubmit={add} noValidate>
+        <h3 className="sec">Add a person</h3>
+        <p className="hint">Choose an email and password and give them to the person. The email does not have to be a real one. Pick their projects in Project settings.</p>
         <label className="fl"><span>Name</span><input className="fi" name="name" dir="auto" maxLength={60} /></label>
         <label className="fl"><span>Email</span><input className="fi" name="email" type="text" inputMode="email" autoCapitalize="none" autoComplete="off" /></label>
         <PasswordField label="Password" />

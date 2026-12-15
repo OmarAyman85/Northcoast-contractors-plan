@@ -126,10 +126,10 @@ export function makeActions({ db, member, data, onCommit }) {
     },
     addTeamName: (p, unit, field, text) => {
       const name = named(text)
-      save(p, `added ${field === 'pm' ? 'PM' : 'Supervisor'} ${name} · ${unit.title}`, (b) => b.update(inside(p, 'units', unit.id), { [field]: arrayUnion(name) }))
+      save(p, `added ${field === 'pm' ? 'project manager' : 'supervisor'} ${name} · ${unit.title}`, (b) => b.update(inside(p, 'units', unit.id), { [field]: arrayUnion(name) }))
     },
     removeTeamName: (p, unit, field, name) =>
-      save(p, `removed ${field === 'pm' ? 'PM' : 'Supervisor'} ${name} · ${unit.title}`, (b) => b.update(inside(p, 'units', unit.id), { [field]: arrayRemove(name) })),
+      save(p, `removed ${field === 'pm' ? 'project manager' : 'supervisor'} ${name} · ${unit.title}`, (b) => b.update(inside(p, 'units', unit.id), { [field]: arrayRemove(name) })),
 
     addComment: (p, { unitId, tradeId, text }) =>
       save(p, `commented: ${text.slice(0, 60)} · ${unitName(p, unitId)}`, (b) => b.set(inside(p, 'comments'), { unitId, tradeId, text, ...author() })),

@@ -17,7 +17,9 @@ export default function EditWorks({ projectId, unitId, onClose }) {
   return (
     <Popup title="Edit works" subtitle={unit.title} onClose={onClose}>
       <div className="form">
+        <h3 className="sec">Add a work to {unit.title}</h3>
         <AddRow label="New work" placeholder="New work name, e.g. Waterproofing" onAdd={(name) => run(() => actions.addWork(p, unit, name))} />
+        <h3 className="sec">Works in {unit.title}</h3>
         <p className="hint">Changing a work's name renames it in the whole project. Adding and removing affect only {unit.title}.</p>
         {rows.map((row) => {
           const trade = trades[p].find((t) => t.id === row.tradeId)
@@ -33,6 +35,7 @@ export default function EditWorks({ projectId, unitId, onClose }) {
                   {remove(s.step, () => actions.removeStep(p, s))}
                 </div>
               ))}
+              <div className="addsub"><AddRow label={`New step in ${row.name}`} placeholder={`Add a step under ${row.name}`} onAdd={(name) => run(() => actions.addSteps(p, unit, row, [name]))} /></div>
             </div>
           )
         })}

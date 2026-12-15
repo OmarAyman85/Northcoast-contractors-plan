@@ -67,10 +67,10 @@ test('a busy popup stays open on Back, and Back never leaves the app', async () 
   expect(dialogs()).toEqual(['Busy'])
   expect(history.length).toBe(entries)
 })
-test('closing with × uses up the entry Back would have used', async () => {
+test('closing with the back arrow uses up the entry Back would have used', async () => {
   navigate('p')
   const user = await start(true)
-  await user.click(screen.getAllByRole('button', { name: 'Close' })[1])
+  await user.click(screen.getByRole('button', { name: 'Back' }))
   await settle()
   expect(dialogs()).toEqual(['One'])
   history.back()

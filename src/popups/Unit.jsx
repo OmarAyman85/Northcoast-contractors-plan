@@ -40,8 +40,8 @@ export default function Unit({ projectId, unitId, onClose }) {
     <Popup title={unit.title} subtitle={`${project.name} · ${rows.filter((r) => r.done).length} of ${rows.length} works done · ${percent}%`} onClose={onClose} sheet wide>
       <div className="bar"><b style={{ width: percent + '%' }} /></div>
       {unit.mock && <p className="ban"><b>Mock-up {project.unitWord}.</b></p>}
-      {flags.problem > 0 && <p className="ban r"><b>Problem: </b>{flags.problem} work(s) postponed 3 times or more.</p>}
-      {flags.late > 0 && <p className="ban"><b>Overdue: </b>{flags.late} work(s) past the deadline.</p>}
+      {flags.problem > 0 && <p className="ban r"><b>Problem: </b>{flags.problem} work{flags.problem > 1 && 's'} postponed 3 times or more.</p>}
+      {flags.late > 0 && <p className="ban"><b>Overdue: </b>{flags.late} work{flags.late > 1 && 's'} past the deadline.</p>}
       <div className="tools">
         {can.edit(p) && <button className="chip" type="button" onClick={() => setInner({ name: 'edit' })}>Edit works (+ / −)</button>}
         {can.edit(p) && <ConfirmButton label={`Reset dates of ${unit.title}`} onConfirm={() => actions.clearDates(p, works[p].filter((w) => w.unitId === unitId))} />}
@@ -53,7 +53,7 @@ export default function Unit({ projectId, unitId, onClose }) {
         const list = rows.filter(belongs)
         return list.length > 0 && (
           <div className="grp" key={title}>
-            <h3>{title} <span>{list.length} works</span></h3>
+            <h3>{title} <span>{list.length} work{list.length > 1 && 's'}</span></h3>
             {list.map((r) => (
               <div className={'item' + (r.done ? ' dn' : '')} key={r.tradeId}>
                 <div className="rr">

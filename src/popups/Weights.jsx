@@ -9,7 +9,7 @@ export default function Weights({ projectId, onClose }) {
   const list = trades[projectId]
   const shares = weightShares(list)
   return (
-    <Popup title="Category weights" subtitle={projects.find((p) => p.id === projectId).name} onClose={onClose}>
+    <Popup title="Weights" subtitle={projects.find((p) => p.id === projectId).name} onClose={onClose}>
       <p className="hint">A bigger weight moves the percentage more. The numbers do not need to add up to 100.</p>
       {list.length > 0 && !list.some((t) => t.weight) && <p className="ban">Nothing counts towards progress.</p>}
       {list.map((t) => (
