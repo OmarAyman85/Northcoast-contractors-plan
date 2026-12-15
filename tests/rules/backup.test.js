@@ -1,10 +1,11 @@
 // @vitest-environment node
-import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { doc, getDoc, setDoc, writeBatch } from 'firebase/firestore'
 import { exportAll, restoreAll } from '../../src/data/backupIo.js'
 import { checkBackup } from '../../src/logic/backup.js'
 import { dbFor, past, people, seed, startEnv } from './env.js'
 
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 }) // 1,200 documents through the emulator
 let env
 beforeAll(async () => (env = await startEnv()))
 beforeEach(async () => {
