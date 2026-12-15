@@ -356,7 +356,7 @@ init();for(const p in D)buildPlan(p);
 const sc=null;if(sc)for(const p in sc){D[p]=sc[p].d;S[p]=sc[p].s;mkBlock(p);buildPlan(p)}
 projBtns();setProject('almond');setTab('plan');setTimeout(remote,10000);
 {const c=(()=>{try{return localStorage.getItem(SK.s)}catch(e){return null}})(),u=c&&USERS.find(x=>x.code===c);try{localStorage.removeItem(SK.s)}catch(e){}$('login').hidden=false}
-
+</script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
   import { getDatabase } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-database.js";
@@ -376,4 +376,6 @@ projBtns();setProject('almond');setTab('plan');setTimeout(remote,10000);
   const database = getDatabase(app);
 
   console.log("Firebase Connected Successfully!");
-</script></body></html>
+</script>
+</body>
+</html>
