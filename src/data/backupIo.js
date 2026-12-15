@@ -12,7 +12,7 @@ const neverEdited = (path) => /(^|\/)(comments|log|chat)\//.test(path) // the ru
 /** Everything in the database, read from the server. Fails when there is no connection. */
 export async function exportAll(db) {
   const read = async (path) => (await getDocsFromServer(collection(db, path))).docs.map((d) => ({ path: d.ref.path, data: d.data({ serverTimestamps: 'estimate' }) }))
-  const top = (await Promise.all(['members', 'contractors', 'projects', 'log', 'chat'].map(read))).flat()
+  const top = (await Promise.all(['roles', 'members', 'contractors', 'projects', 'log', 'chat'].map(read))).flat()
   const projects = top.filter((d) => collectionOf(d.path) === 'projects')
   const parts = await Promise.all(projects.flatMap((p) => PARTS.map((part) => read(`${p.path}/${part}`))))
   return encodeDocs([...top, ...parts.flat()])
@@ -42,7 +42,7 @@ export async function restoreAll(db, backup, myEmail, onProgress) {
     for (const d of (await getDocsFromServer(collection(db, path))).docs) existing.add(d.ref.path)
   }
   const docs = all
-    .filter((d) => d.path !== 'members/' + myEmail && !(neverEdited(d.path) && existing.has(d.path)))
+    .filter((d) => d.path !== 'members/' + myEmail && d.path !== 'roles/admin' && !(neverEdited(d.path) && existing.has(d.path)))
     .sort((a, b) => depth(a.path) - depth(b.path)) // projects before what is inside them
   let written = 0
   onProgress(0, docs.length)

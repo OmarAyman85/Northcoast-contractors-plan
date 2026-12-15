@@ -1,8 +1,9 @@
 import { Timestamp } from 'firebase/firestore'
+import { peopleOf } from './access.js'
 
 const VERSION = 1
 const MAX_BYTES = 1_040_000 // Firestore refuses a document over 1 MiB
-const PATH = /^(?:projects\/([^/]+)\/(images|units|trades|works|comments)|(members|contractors|projects|log|chat))\/([^/]+)$/
+const PATH = /^(?:projects\/([^/]+)\/(images|units|trades|works|comments)|(roles|members|contractors|projects|log|chat))\/([^/]+)$/
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x)
 
 const text = (x) => typeof x === 'string'
@@ -17,7 +18,8 @@ const words = { by: text, name: text, text, at: time }
 
 // what the screens rely on; a document without these could stop the app for everyone
 const FIELDS = {
-  members: { uid: text, name: text, role: (x) => ['admin', 'manager', 'supervisor'].includes(x), active: flag },
+  roles: { name: text, order: number, rules: (x) => isObject(x) && Object.values(x).every(flag) },
+  members: { uid: text, name: text, role: text, active: flag },
   contractors: { name: text },
   projects: { name: text, description: text, unitWord: text, people: texts, planWidth: positive, planHeight: positive },
   images: { data: text },
@@ -61,6 +63,16 @@ export const encodeDocs = (docs) => ({
 export const decodeDocs = (backup) =>
   backup.docs.map(({ path, data }) => ({ path, data: mapFields(data, (v) => (time(v) ? Timestamp.fromMillis(v.$ts) : v)) }))
 
+/** A file from before roles existed lists managers and supervisors in each project. */
+function convertOld(docs) {
+  const members = docs.filter((d) => /^members\//.test(d?.path) && isObject(d.data)).map((d) => ({ id: d.path.slice('members/'.length), role: d.data.role }))
+  return docs.map((d) => {
+    if (!/^projects\/[^/]+$/.test(d?.path) || !isObject(d.data) || !texts(d.data.managers) || !texts(d.data.supervisors)) return d
+    const { managers, supervisors, ...data } = d.data
+    return { ...d, data: { ...data, people: peopleOf(d.data, members) } }
+  })
+}
+
 /** Checks the whole file before anything is written. */
 export function checkBackup(content) {
   const refuse = (error) => ({ ok: false, error })
@@ -72,6 +84,7 @@ export function checkBackup(content) {
   }
   if (!isObject(backup) || backup.version !== VERSION || !Array.isArray(backup.docs)) return refuse('This is not a SCAS Residential backup file.')
   if (!backup.docs.length) return refuse('This backup is empty.')
+  backup = { ...backup, docs: convertOld(backup.docs) }
   const bad = backup.docs.find((d) => !good(d))
   if (bad !== undefined) return refuse(`This backup has a damaged item (${bad?.path ?? 'without a name'}), so nothing was restored.`)
   return { ok: true, backup }

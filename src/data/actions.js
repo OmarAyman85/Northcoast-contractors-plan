@@ -1,6 +1,7 @@
 import {
-  arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocsFromServer, increment, serverTimestamp, setDoc, writeBatch,
+  arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocsFromServer, increment, runTransaction, serverTimestamp, setDoc, writeBatch,
 } from 'firebase/firestore'
+import { RULES } from '../logic/access.js'
 import { whileOnline } from './online.js'
 
 /** Only a later date counts as postponed; clearing the date starts the count again. */
@@ -42,6 +43,16 @@ export function makeActions({ db, member, data, onCommit }) {
   }
   const saveAll = (projectId, text, list, fill) => chunks(list).forEach((part) => save(projectId, text, (b) => part.forEach((x) => fill(b, x))))
   const saveWork = (p, work, text, change) => save(p, text, (b) => b.update(inside(p, 'works', work.id), { ...change, ...stamp() }))
+
+  // For access itself: fails without a connection instead of waiting to be sent later
+  const saveNow = (text, fill) =>
+    whileOnline(() =>
+      runTransaction(db, async (tx) => {
+        fill(tx)
+        tx.set(doc(collection(db, 'log')), { projectId: null, text: text.slice(0, 500), ...author() })
+      }))
+  const fromServer = (path) => whileOnline(async () => (await getDocsFromServer(collection(db, path))).docs.map((d) => ({ id: d.id, ...d.data() })))
+  const roleName = (id) => data().roles?.find((r) => r.id === id)?.name ?? id
 
   const tradesOf = (p) => data().trades[p] ?? []
   const worksOf = (p) => data().works[p] ?? []
@@ -141,10 +152,38 @@ export function makeActions({ db, member, data, onCommit }) {
     },
     deleteChat: (m) => onCommit({ checkPath: null, label: 'deleting a chat message', promise: deleteDoc(at('chat', m.id)) }),
 
-    addMember: ({ id, ...fields }) => save(null, `added ${fields.name}: ${fields.role}`, (b) => b.set(at('members', id), fields)),
+    addMember: ({ id, ...fields }) => save(null, `added ${fields.name}: ${roleName(fields.role)}`, (b) => b.set(at('members', id), fields)),
     // only the changed field: sent late, it must not undo what another admin did meanwhile
     updateMember: (m, fields) =>
-      save(null, fields.uid ? `gave ${m.name} a new password` : fields.role ? `made ${m.name} ${fields.role}` : `switched ${fields.active ? 'on' : 'off'} ${m.name}`, (b) => b.update(at('members', m.id), fields)),
+      save(null, fields.uid ? `gave ${m.name} a new password` : fields.role ? `made ${m.name} ${roleName(fields.role)}` : `switched ${fields.active ? 'on' : 'off'} ${m.name}`, (b) => b.update(at('members', m.id), fields)),
+
+    async addRole(text) {
+      const name = named(text)
+      const roles = await fromServer('roles')
+      free(name, roles)
+      const ref = doc(collection(db, 'roles'))
+      await saveNow(`added role ${name}`, (tx) => tx.set(ref, { name, order: Math.max(...roles.map((r) => r.order)) + 1, rules: {} }))
+      return ref.id
+    },
+    async renameRole(role, text) {
+      const name = named(text)
+      free(name, (await fromServer('roles')).filter((r) => r.id !== role.id))
+      await saveNow(`renamed role ${role.name} to ${name}`, (tx) => tx.update(at('roles', role.id), { name }))
+    },
+    /** changes: {rule: on}. Only these are written, so two admins do not undo each other. */
+    saveRules(role, changes) {
+      const texts = (on) => RULES.filter((r) => changes[r.key] === on).map((r) => `switched ${on ? 'on' : 'off'} ${r.text}`)
+      const fields = Object.fromEntries(Object.entries(changes).map(([key, on]) => ['rules.' + key, on]))
+      return saveNow(`${role.name}: ${[...texts(false), ...texts(true)].join(', ')}`, (tx) => tx.update(at('roles', role.id), fields))
+    },
+    async removeRole(role) {
+      const users = (await fromServer('members')).filter((m) => m.role === role.id).map((m) => m.name)
+      if (users.length) throw new Error('Still used by ' + users.sort().join(', '))
+      await saveNow(`removed role ${role.name}`, (tx) => tx.delete(at('roles', role.id)))
+    },
+    setPeople: (project, people) =>
+      save(project.id, `changed who works on ${project.name}`, (b) => b.update(at('projects', project.id), { people })),
+
     saveProject: (project, fields) =>
       save(project.id, `updated project ${fields.name ?? project.name}`, (b) => b.update(at('projects', project.id), fields)),
     setImage: (p, slot, image) => save(p, `changed ${slot}`, (b) => b.set(inside(p, 'images', slot), { data: image, updatedAt: serverTimestamp() })),

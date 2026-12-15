@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import { doc, getDoc, setDoc, writeBatch } from 'firebase/firestore'
+import { deleteDoc, doc, getDoc, setDoc, writeBatch } from 'firebase/firestore'
 import { exportAll, restoreAll } from '../../src/data/backupIo.js'
 import { checkBackup } from '../../src/logic/backup.js'
 import { dbFor, past, people, seed, startEnv } from './env.js'
@@ -26,7 +26,10 @@ const admin = () => dbFor(env, people.admin)
 const sorted = (backup) => [...backup.docs].sort((a, b) => (a.path < b.path ? -1 : 1))
 const emptied = async () => {
   await env.clearFirestore()
-  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'members', people.admin), { uid: 'uid-' + people.admin, name: 'Admin', role: 'admin', active: true }))
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'members', people.admin), { uid: 'uid-' + people.admin, name: 'Admin', role: 'admin', active: true })
+    await setDoc(doc(ctx.firestore(), 'roles/admin'), { name: 'Admin', order: 0, rules: {} }) // setup runs before an admin can restore
+  })
 }
 
 test('restoring into an empty database gives everything back, with original authors and times', async () => {
@@ -37,7 +40,7 @@ test('restoring into an empty database gives everything back, with original auth
   const steps = []
   const result = await restoreAll(admin(), backup, people.admin, (done, all) => steps.push([done, all]))
   expect(sorted(await exportAll(admin()))).toEqual(sorted(backup))
-  expect(result).toEqual({ written: backup.docs.length - 1, skipped: 1 })
+  expect(result).toEqual({ written: backup.docs.length - 2, skipped: 2 })
   expect(steps.at(-1)[0]).toBe(steps.at(-1)[1])
 })
 test('overwrites what exists, keeps what was added since, and never touches the admin’s own access', async () => {
@@ -46,10 +49,12 @@ test('overwrites what exists, keeps what was added since, and never touches the 
   backup.docs.find((d) => d.path === 'members/' + people.admin).data.role = 'supervisor'
   await setDoc(doc(db, 'projects/p1/trades/t1'), { name: 'Changed', weight: 9, order: 0 })
   await setDoc(doc(db, 'contractors/added'), { name: 'Added later' })
+  await deleteDoc(doc(db, 'roles/supervisor'))
   await restoreAll(db, backup, people.admin, () => {})
   const name = async (path) => (await getDoc(doc(db, path))).data().name
   expect(await name('projects/p1/trades/t1')).toBe('Plastering')
   expect(await name('contractors/added')).toBe('Added later')
+  expect(await name('roles/supervisor')).toBe('Supervisor')
   expect((await getDoc(doc(db, 'members', people.admin))).data().role).toBe('admin')
 })
 test('a restore that stopped halfway can be run again', async () => {

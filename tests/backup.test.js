@@ -33,7 +33,10 @@ const work = { unitId: 'u', tradeId: 't', step: '', order: 0, contractorIds: [],
 test.each([
   ['a project without a name', 'projects/p', {}],
   ['people that are not a list', 'projects/p', { ...project, people: 'a' }],
-  ['an unknown role', 'members/a@b.co', { uid: 'u', name: 'A', role: 'owner', active: true }],
+  ['a project with no list of people', 'projects/p', { ...project, people: undefined }],
+  ['a role whose rules are a list', 'roles/r', { name: 'R', order: 1, rules: [] }],
+  ['a rule that is neither on nor off', 'roles/r', { name: 'R', order: 1, rules: { chat: 'yes' } }],
+  ['a person without a role', 'members/a@b.co', { uid: 'u', name: 'A', active: true }],
   ['a person without an account ID', 'members/a@b.co', { name: 'A', role: 'admin', active: true }],
   ['a unit without a place on the plan', 'projects/p/units/u', { label: '1', title: '1', building: '', mock: false, pm: [], sup: [], rect: {} }],
   ['a weight below 0', 'projects/p/trades/t', { name: 'T', weight: -1, order: 0 }],
@@ -47,5 +50,19 @@ test.each([
   const { ok, error } = one(path, data)
   expect(ok).toBe(false)
   expect(error).toContain(path)
+})
+test('accepts roles, and people with any role', () => {
+  expect(one('roles/r', { name: 'R', order: 1, rules: { chat: true, tick: false } }).ok).toBe(true)
+  expect(one('members/a@b.co', { uid: 'u', name: 'A', role: 'x1', active: true }).ok).toBe(true)
+})
+test('a file from before roles gets one list of people per project', () => {
+  const { people, createdBy, ...old } = project
+  const { ok, backup } = checkBackup(file({ docs: [
+    { path: 'projects/p', data: { ...old, managers: ['a@b.co', 'gone@b.co'], supervisors: ['s@b.co'] } },
+    { path: 'members/a@b.co', data: { uid: 'u', name: 'A', role: 'manager', active: true } },
+    { path: 'members/s@b.co', data: { uid: 's', name: 'S', role: 'supervisor', active: true } },
+  ] }))
+  expect(ok).toBe(true)
+  expect(backup.docs[0].data).toEqual({ ...old, people: ['a@b.co', 's@b.co'] })
 })
 test('accepts a good work', () => expect(one('projects/p/works/w', work).ok).toBe(true))
