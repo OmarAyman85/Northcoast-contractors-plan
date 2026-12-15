@@ -1,0 +1,66 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function email() { return request.auth.token.email.lower(); }
+    function confirmed() { return request.auth != null && request.auth.token.email_verified == true; }
+    function mePath() { return /databases/$(db)/documents/members/$(email()); }
+    function me() { return get(mePath()).data; }
+    function active() { return confirmed() && exists(mePath()) && me().active == true; }
+    function admin() { return active() && me().role == 'admin'; }
+    function project(p) { return get(/databases/$(db)/documents/projects/$(p)).data; }
+    function manages(p) { return active() && me().role == 'manager' && email() in project(p).managers; }
+    function supervises(p) { return active() && me().role == 'supervisor' && email() in project(p).supervisors; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    // words are written as yourself, now, and never edited afterwards
+    function asMyself() {
+      return request.resource.data.by == email()
+        && request.resource.data.name == me().name
+        && request.resource.data.at == request.time
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 500;
+    }
+    function mine() { return resource.data.by == email(); }
+
+    match /members/{id} {
+      allow get: if confirmed() && (id == email() || admin());
+      allow list: if admin();
+      allow write: if admin() && id != email();
+    }
+    match /contractors/{id} {
+      allow read: if active();
+      allow create, update: if active() && me().role in ['admin', 'manager'];
+    }
+    match /projects/{p} {
+      allow read: if active();
+      allow create, delete: if admin();
+      allow update: if admin() || (manages(p) && !changed().hasAny(['managers', 'supervisors']));
+
+      match /images/{id} { allow read: if active(); allow write: if admin() || manages(p); }
+      match /units/{id} { allow read: if active(); allow write: if admin() || manages(p); }
+      match /trades/{id} { allow read: if active(); allow write: if admin() || manages(p); }
+      match /works/{id} {
+        allow read: if active();
+        allow create, delete: if admin() || manages(p);
+        allow update: if admin() || manages(p)
+          || (supervises(p) && changed().hasOnly(['done', 'updatedBy', 'updatedAt'])
+              && request.resource.data.updatedBy == email());
+      }
+      match /comments/{id} {
+        allow read: if active();
+        allow create: if admin() || ((manages(p) || supervises(p)) && asMyself());
+        allow delete: if admin() || (active() && mine());
+      }
+    }
+    match /log/{id} {
+      allow get: if active() && (resource == null || mine() || admin());
+      allow list: if active() && (mine() || admin());
+      allow create: if admin() || (active() && asMyself());
+    }
+    match /chat/{id} {
+      allow read: if active();
+      allow create: if admin() || (active() && asMyself());
+      allow delete: if admin() || (active() && mine());
+    }
+  }
+}

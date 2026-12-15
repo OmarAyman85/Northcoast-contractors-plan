@@ -3,7 +3,8 @@ import { daysLeft, dueStatus } from './dates.js'
 const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0)
 
 export function buildRows(works, trades, unitId, today) {
-  const groups = Map.groupBy(works.filter((w) => w.unitId === unitId), (w) => w.tradeId)
+  const groups = new Map() // not Map.groupBy: older iPhones lack it
+  for (const w of works) if (w.unitId === unitId) groups.set(w.tradeId, [...(groups.get(w.tradeId) ?? []), w])
   return [...groups]
     .map(([tradeId, list]) => {
       const trade = trades.find((t) => t.id === tradeId) ?? { name: 'Unnamed work', weight: 1, order: Infinity }
