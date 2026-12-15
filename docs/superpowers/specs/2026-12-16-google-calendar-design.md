@@ -94,4 +94,4 @@ If one of these fails, work stops and the owner chooses again between the approa
 
 ## 10. Order
 
-This is built after Roles and access is live, because it relies on each project's list of people.
+The owner approved this design on 2026-12-16, and the owner of the Google account agreed to run the script. It goes live together with Roles and access, because it relies on each project's list of people. The proof in section 7 needs neither and comes first.
