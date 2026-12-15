@@ -22,7 +22,7 @@ export default function WeekView({ projectId, onUnit }) {
   ].filter(([, , items]) => items.length)
   return (
     <section className="view enter">
-      {sections.length > 0 && can.edit(projectId) && (
+      {sections.length > 0 && can.may('dates', projectId) && (
         <ConfirmButton label="Reset all dates and problems" onConfirm={() => actions.clearDates(projectId, works[projectId])} />
       )}
       {!sections.length && <p className="empty">Nothing urgent. No late, postponed or due-soon works.</p>}

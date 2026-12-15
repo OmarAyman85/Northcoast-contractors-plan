@@ -5,7 +5,7 @@ import Popup from '../ui/Popup.jsx'
 export default function Team({ projectId, unit, onClose }) {
   const { actions, can } = useData()
   const run = useRun()
-  const edit = can.edit(projectId)
+  const edit = can.may('details', projectId)
   return (
     <Popup title="Team · مدير المشروع / المشرف" subtitle={unit.title} onClose={onClose}>
       {[['Project manager', 'pm'], ['Supervisor', 'sup']].map(([label, field]) => (

@@ -184,15 +184,13 @@ function Loaded({ member, roles, children }) {
   const shown = readyProjects(projects ?? [], parts)
   const started = useRef(false)
   if (projects && (contractors || !sees.may('seeContractors')) && shown.length === projects.length) started.current = true
-  const can = makeCan(member, roles, projects ?? [])
   const value = {
     ...parts,
     member,
     projects: shown.sort(byName),
     contractors: [...(contractors ?? [])].sort(byName),
     roles: [...roles].sort((a, b) => a.order - b.order),
-    // until every screen asks with may()
-    can: { ...can, edit: (p) => can.may('works', p), tick: (p) => can.may('tick', p), comment: (p) => can.may('comment', p), contractors: can.may('contractorList') },
+    can: makeCan(member, roles, projects ?? []),
     actions,
     online,
     waiting,

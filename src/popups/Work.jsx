@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useData, useRun } from '../data/contexts.js'
+import { useData, useRun, useToast } from '../data/contexts.js'
 import { daysLeft, todayIso } from '../logic/dates.js'
 import { AddRow, ContractorInput, DateInput, SavedInput } from '../ui/fields.jsx'
 import { Chevron } from '../ui/icons.jsx'
@@ -13,28 +13,32 @@ const namesOf = (work, contractors) => work.contractorIds.map((id) => contractor
 function Fields({ projectId, work }) {
   const { contractors, actions, can } = useData()
   const run = useRun()
+  const toast = useToast()
   const p = projectId
-  if (!can.edit(p))
-    return (
-      <dl className="facts">
-        <dt>Contractor</dt><dd dir="auto">{namesOf(work, contractors) || 'Not assigned yet'}</dd>
-        <dt>Start</dt><dd>{work.start ?? '—'}</dd>
-        <dt>Deadline</dt><dd>{work.deadline ?? '—'}</dd>
-      </dl>
-    )
+  const assign = can.may('assign', p)
+  const dates = can.may('dates', p)
   const addNew = (name) => {
+    if (!can.may('contractorList')) return void toast('Ask an admin to add this contractor')
     let id
     run(() => (id = actions.addContractor(name)))
     return id
   }
   return (
     <>
-      <ContractorInput ids={work.contractorIds} contractors={contractors} onNew={addNew} onChange={(ids) => actions.setContractors(p, work, ids)} />
-      <div className="f2">
-        <DateInput label="Start" value={work.start} onSave={(d) => actions.setStart(p, work, d)} />
-        <DateInput label="Deadline" value={work.deadline} onSave={(d) => actions.setDeadline(p, work, d)} />
-      </div>
-      {(work.start || work.deadline || work.postponed > 0) && (
+      {assign && <ContractorInput ids={work.contractorIds} contractors={contractors} onNew={addNew} onChange={(ids) => actions.setContractors(p, work, ids)} />}
+      {((!assign && can.may('seeContractors')) || !dates) && (
+        <dl className="facts">
+          {!assign && can.may('seeContractors') && <><dt>Contractor</dt><dd dir="auto">{namesOf(work, contractors) || 'Not assigned yet'}</dd></>}
+          {!dates && <><dt>Start</dt><dd>{work.start ?? '—'}</dd><dt>Deadline</dt><dd>{work.deadline ?? '—'}</dd></>}
+        </dl>
+      )}
+      {dates && (
+        <div className="f2">
+          <DateInput label="Start" value={work.start} onSave={(d) => actions.setStart(p, work, d)} />
+          <DateInput label="Deadline" value={work.deadline} onSave={(d) => actions.setDeadline(p, work, d)} />
+        </div>
+      )}
+      {dates && (work.start || work.deadline || work.postponed > 0) && (
         <button className="lk" type="button" onClick={() => actions.clearDates(p, [work])}>Clear start, deadline and postponed count</button>
       )}
     </>
@@ -48,11 +52,11 @@ function Step({ projectId, work }) {
   return (
     <div className={'stpc' + (open ? ' open' : '')} role="group" aria-label={work.step}>
       <div className="rr">
-        {can.tick(projectId) ? <Tick name={work.step} done={work.done} onClick={() => actions.setDone(projectId, work, !work.done)} /> : <span className="gap" />}
+        {can.may('tick', projectId) ? <Tick name={work.step} done={work.done} onClick={() => actions.setDone(projectId, work, !work.done)} /> : <span className="gap" />}
         <button className="nm" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <span className="n" dir="auto">{work.step}{work.done && !can.tick(projectId) && ' ✓'}</span>
+          <span className="n" dir="auto">{work.step}{work.done && !can.may('tick', projectId) && ' ✓'}</span>
           <span className="sm">
-            <span className={names ? '' : 'w'} dir="auto">{names || 'Not assigned yet'}</span>
+            {can.may('seeContractors') && <span className={names ? '' : 'w'} dir="auto">{names || 'Not assigned yet'}</span>}
             {work.note && <span className="tag">{work.note}</span>}
             <DueTag left={!work.done && work.deadline ? daysLeft(work.deadline, todayIso()) : null} />
             <PostponedTag times={work.postponed} />
@@ -68,6 +72,7 @@ function Step({ projectId, work }) {
 export default function Work({ projectId, unit, row, comments, blocked, onClose }) {
   const { projects, trades, actions, can } = useData()
   const run = useRun()
+  const may = (rule) => can.may(rule, projectId)
   const trade = trades[projectId].find((t) => t.id === row.tradeId)
   const left = row.steps.filter((s) => !s.done).map((s) => s.step)
   const addSteps = (names) => run(() => actions.addSteps(projectId, unit, row, names))
@@ -75,10 +80,10 @@ export default function Work({ projectId, unit, row, comments, blocked, onClose 
     <Popup title={row.name} subtitle={unit.title} onClose={onClose}>
       <div className="form">
         {blocked && left.length > 0 && <p className="ban" role="status">Finish all steps first. Left: {left.join(', ')}</p>}
-        {can.edit(projectId) && <p className="hint">Changes save by themselves.</p>}
-        <h3 className="sec">{row.hasSteps ? 'Steps' : 'Contractor and dates'}</h3>
+        {['works', 'assign', 'dates', 'weights'].some(may) && <p className="hint">Changes save by themselves.</p>}
+        <h3 className="sec">{row.hasSteps ? 'Steps' : may('seeContractors') ? 'Contractor and dates' : 'Dates'}</h3>
         {row.hasSteps ? row.steps.map((s) => <Step key={s.id} projectId={projectId} work={s} />) : <Fields projectId={projectId} work={row.steps[0]} />}
-        {can.edit(projectId) && (
+        {may('works') && (
           <div className="steps">
             {!row.hasSteps && (
               <>
@@ -92,7 +97,7 @@ export default function Work({ projectId, unit, row, comments, blocked, onClose 
             <AddRow label="Add step" placeholder="Add your own step" onAdd={(name) => addSteps([name])} />
           </div>
         )}
-        {can.edit(projectId) && trade && (
+        {may('weights') && trade && (
           <>
             <h3 className="sec">Weight in the progress</h3>
             <label className="prow wt">
@@ -101,8 +106,12 @@ export default function Work({ projectId, unit, row, comments, blocked, onClose 
             </label>
           </>
         )}
-        <h3 className="sec">Comments <small>everyone sees the name and time</small></h3>
-        <Comments projectId={projectId} unitId={unit.id} tradeId={row.tradeId} list={comments} />
+        {may('seeComments') && (
+          <>
+            <h3 className="sec">Comments <small>everyone sees the name and time</small></h3>
+            <Comments projectId={projectId} unitId={unit.id} tradeId={row.tradeId} list={comments} />
+          </>
+        )}
       </div>
     </Popup>
   )

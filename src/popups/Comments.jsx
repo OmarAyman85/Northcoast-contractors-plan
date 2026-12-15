@@ -25,8 +25,8 @@ export default function Comments({ projectId, unitId, tradeId, list }) {
   return (
     <>
       <Messages list={list} canDelete={(m) => can.admin || m.by === member.id} onDelete={(m) => actions.deleteComment(projectId, m)} />
-      {!list.length && !can.comment(projectId) && <p className="empty">Nothing written yet.</p>}
-      {can.comment(projectId) && (
+      {!list.length && !can.may('comment', projectId) && <p className="empty">Nothing written yet.</p>}
+      {can.may('comment', projectId) && (
         <AddRow label="Comment" placeholder={`Write a ${tradeId ? 'comment' : 'note'} as ${member.name}`} button="Send" maxLength={500}
           onAdd={(text) => void actions.addComment(projectId, { unitId, tradeId, text })} />
       )}

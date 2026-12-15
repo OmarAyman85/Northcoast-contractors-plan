@@ -34,15 +34,19 @@ function Card({ project, index }) {
 export default function Home() {
   const { member, projects, can } = useData()
   const open = useOpen()
+  const empty = can.admin ? 'No projects yet. Add one, or restore a backup from App, at the top.'
+    : can.may('addProjects') ? 'No projects yet. Add one.'
+      : can.may('allProjects') ? 'No projects yet. An admin can add one.'
+        : 'You are not on a project yet. Ask an admin.'
   return (
     <main className="hm" id="home">
       <div className="box">
         <div className="hh">
           <div><div className="sub">Welcome</div><h1 dir="auto">{member.name}</h1></div>
-          {can.admin && <button className="chip" type="button" onClick={() => open('newProject')}>+ Add project</button>}
+          {can.may('addProjects') && <button className="chip" type="button" onClick={() => open('newProject')}>+ Add project</button>}
         </div>
         {projects.length ? <p className="sub">Choose a project</p> : (
-          <p className="empty">{can.admin ? 'No projects yet. Add one, or restore a backup from App, at the top.' : 'No projects yet. An admin can add one.'}</p>
+          <p className="empty">{empty}</p>
         )}
         <div className="pgrid">{projects.map((p, i) => <Card key={p.id} project={p} index={i} />)}</div>
       </div>

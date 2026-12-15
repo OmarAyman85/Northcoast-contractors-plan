@@ -19,13 +19,13 @@ export default function NavBar({ projectId }) {
         <button className="lgb" type="button" onClick={() => navigate(null)}><img className="lgo" src={import.meta.env.BASE_URL + 'logo.png'} alt="SCAS Residential" /></button>
         <nav aria-label="Main">
           <button className="chip" type="button" aria-current={projectId ? undefined : 'page'} onClick={() => navigate(null)}>⌂ Home</button>
-          <button className="chip" type="button" onClick={() => open('chat')}>💬 Chat</button>
-          {can.admin && <button className="chip wide" type="button" onClick={() => open('history')}>History</button>}
+          {can.may('chat') && <button className="chip" type="button" onClick={() => open('chat')}>💬 Chat</button>}
+          {can.may('history') && <button className="chip wide" type="button" onClick={() => open('history')}>History</button>}
           {can.admin && <button className="chip wide" type="button" onClick={() => open('people')}>People</button>}
         </nav>
         <SyncBadge online={online} waiting={waiting} />
         {projectId && <MenuButton text="Project" icon={<Building />} section="project" projectId={projectId} />}
-        {can.admin && <MenuButton text="App" icon={<Sliders />} section="app" />}
+        {(can.may('history') || can.may('addProjects')) && <MenuButton text="App" icon={<Sliders />} section="app" />}
         <MenuButton text="Account" icon={<Person />} section="account" />
       </div>
     </header>

@@ -48,9 +48,7 @@ export function makeData({ role = 'admin', rules, ...more } = {}) {
     useImage: () => null,
     ...more,
   }
-  const can = makeCan(member, roles, data.projects)
-  // until every screen asks with may()
-  data.can = { ...can, edit: (p) => can.may('works', p), tick: (p) => can.may('tick', p), comment: (p) => can.may('comment', p), contractors: can.may('contractorList') }
+  data.can = makeCan(member, roles, data.projects)
   return data
 }
 

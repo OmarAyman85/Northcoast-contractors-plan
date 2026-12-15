@@ -8,11 +8,12 @@ const BANDS = ['#dfe8ee', '#a9c9df', '#2f77a8', '#1d5f8e']
 const PEOPLE = ['#2f66c9', '#e08a1e', '#1f9a8f', '#a8478c', '#5b9a2f', '#c2453d']
 const DONE = '#1d5f8e', ACTIVE = '#a9c9df', OPEN = '#e0a020', ABSENT = '#c5ced6', NOBODY = '#9aa6b0'
 
-export function fillFor(rows, { trade, mode, contractors, mains }) {
+export function fillFor(rows, { trade, mode, contractors, mains, names = true }) {
   if (trade) {
     const row = rows.find((r) => r.tradeId === trade)
     if (!row) return { color: ABSENT, label: 'none' }
     if (row.done) return { color: DONE, label: 'done' }
+    if (!names && row.contractorIds.length) return { color: ACTIVE, label: 'active' }
     const name = contractors.find((c) => c.id === row.contractorIds[0])?.name
     return name ? { color: ACTIVE, label: name.split(' ')[0] } : { color: OPEN, label: '—' }
   }
@@ -35,9 +36,10 @@ const Key = ({ items }) => (
 const article = (word) => (/^(?!uni)[aeiou]/i.test(word) ? 'an ' : 'a ') + word
 
 export default function PlanView({ project, onUnit, selected }) {
-  const { units, works, trades, contractors, useImage } = useData()
+  const { units, works, trades, contractors, can, useImage } = useData()
   const [trade, setTrade] = useState(null)
   const [mode, setMode] = useState('progress')
+  const names = can.may('seeContractors')
   const id = project.id
   const image = useImage(id, 'plan')
   const today = todayIso()
@@ -52,7 +54,7 @@ export default function PlanView({ project, onUnit, selected }) {
   const nameOf = (cid) => contractors.find((c) => c.id === cid).name
 
   const legend = trade
-    ? [[DONE, 'Done'], [ACTIVE, 'In progress (contractor name)'], [OPEN, 'Not assigned'], [ABSENT, 'Not on this ' + project.unitWord]]
+    ? [[DONE, 'Done'], [ACTIVE, names ? 'In progress (contractor name)' : 'In progress'], [OPEN, 'Not assigned'], [ABSENT, 'Not on this ' + project.unitWord]]
     : mode === 'progress'
       ? BANDS.map((c, i) => [c, ['0–19%', '20–39%', '40–59%', '60%+'][i]])
       : [...mains.map((c, i) => [PEOPLE[i % PEOPLE.length], nameOf(c)]), [NOBODY, 'Not assigned']]
@@ -64,7 +66,7 @@ export default function PlanView({ project, onUnit, selected }) {
           <button className="chip" type="button" key={t.id} aria-pressed={trade === t.id} onClick={() => setTrade(t.id)}>{t.name}</button>
         ))}
       </div>
-      {!trade && (
+      {!trade && names && (
         <div className="cb">
           Color by
           <div className="seg" role="group" aria-label="Color by">
@@ -81,7 +83,7 @@ export default function PlanView({ project, onUnit, selected }) {
           <svg viewBox={`0 0 ${project.planWidth} ${project.planHeight}`}>
             {list.map(({ unit, rows, flags }) => {
               const { x, y, w, h } = unit.rect
-              const { color, label } = fillFor(rows, { trade, mode, contractors, mains })
+              const { color, label } = fillFor(rows, { trade, mode, contractors, mains, names })
               const size = Math.min(w * 0.185, h * 0.25)
               const radius = size / 2
               const marked = flags.late > 0 || flags.problem > 0

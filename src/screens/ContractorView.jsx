@@ -17,7 +17,7 @@ function Card({ group, onUnit }) {
           </span>
         ) : (
           <span className="cap" dir="auto">
-            {contractor.name} {can.contractors && <button className="lk" type="button" aria-label={'Rename ' + contractor.name} onClick={() => setRenaming(true)}>✎</button>}
+            {contractor.name} {can.may('contractorList') && <button className="lk" type="button" aria-label={'Rename ' + contractor.name} onClick={() => setRenaming(true)}>✎</button>}
           </span>
         )}
         <small>{pending ? `${pending} of ${total} left` : `all ${total} done`}</small>

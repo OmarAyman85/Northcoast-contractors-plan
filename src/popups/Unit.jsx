@@ -43,12 +43,12 @@ export default function Unit({ projectId, unitId, onClose }) {
       {flags.problem > 0 && <p className="ban r"><b>Problem: </b>{flags.problem} work{flags.problem > 1 && 's'} postponed 3 times or more.</p>}
       {flags.late > 0 && <p className="ban"><b>Overdue: </b>{flags.late} work{flags.late > 1 && 's'} past the deadline.</p>}
       <div className="tools">
-        {can.edit(p) && <button className="chip" type="button" onClick={() => setInner({ name: 'edit' })}>Edit works (+ / −)</button>}
-        {can.edit(p) && <ConfirmButton label={`Reset dates of ${unit.title}`} onConfirm={() => actions.clearDates(p, works[p].filter((w) => w.unitId === unitId))} />}
+        {can.may('works', p) && <button className="chip" type="button" onClick={() => setInner({ name: 'edit' })}>Edit works (+ / −)</button>}
+        {can.may('dates', p) && <ConfirmButton label={`Reset dates of ${unit.title}`} onConfirm={() => actions.clearDates(p, works[p].filter((w) => w.unitId === unitId))} />}
         <button className="chip" type="button" onClick={() => setInner({ name: 'team' })}>Team</button>
-        <button className="chip" type="button" onClick={() => setInner({ name: 'notes' })}>Notes{notes.length > 0 && ` (${notes.length})`}</button>
+        {can.may('seeComments', p) && <button className="chip" type="button" onClick={() => setInner({ name: 'notes' })}>Notes{notes.length > 0 && ` (${notes.length})`}</button>}
       </div>
-      {!rows.length && <p className="empty">No works yet.{can.edit(p) && ' Use Edit works to add some.'}</p>}
+      {!rows.length && <p className="empty">No works yet.{can.may('works', p) && ' Use Edit works to add some.'}</p>}
       {GROUPS.map(([title, belongs]) => {
         const list = rows.filter(belongs)
         return list.length > 0 && (
@@ -57,13 +57,15 @@ export default function Unit({ projectId, unitId, onClose }) {
             {list.map((r) => (
               <div className={'item' + (r.done ? ' dn' : '')} key={r.tradeId}>
                 <div className="rr">
-                  {can.tick(p) ? <Tick name={r.name} done={r.done} onClick={() => tick(r)} /> : <span className="gap" />}
+                  {can.may('tick', p) ? <Tick name={r.name} done={r.done} onClick={() => tick(r)} /> : <span className="gap" />}
                   <button className="nm" type="button" onClick={() => setInner({ name: 'work', tradeId: r.tradeId })}>
                     <span className="n" dir="auto">{r.name}</span>
                     <span className="sm">
-                      <span className={r.contractorIds.length ? '' : 'w'} dir="auto">
-                        {contractors.filter((c) => r.contractorIds.includes(c.id)).map((c) => c.name).join(' & ') || 'Assign contractor'}
-                      </span>
+                      {can.may('seeContractors') && (
+                        <span className={r.contractorIds.length ? '' : 'w'} dir="auto">
+                          {contractors.filter((c) => r.contractorIds.includes(c.id)).map((c) => c.name).join(' & ') || 'Assign contractor'}
+                        </span>
+                      )}
                       {!r.hasSteps && r.steps[0].note && <span className="tag">{r.steps[0].note}</span>}
                       <DueTag left={r.daysLeft} />
                       <PostponedTag times={r.postponed} />

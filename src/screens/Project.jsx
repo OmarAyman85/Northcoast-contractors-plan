@@ -31,7 +31,7 @@ function Photo({ project, slot, index, plan }) {
   }
   return (
     <div className={'ph' + (index ? '' : ' big')} style={style}>
-      {can.edit(project.id) && (
+      {can.may('details', project.id) && (
         <label className="cam" title={`Change photo ${index + 1}`}>
           📷<input className="visually-hidden" type="file" accept="image/*" aria-label={`Change photo ${index + 1}`} onChange={change} />
         </label>
@@ -42,9 +42,11 @@ function Photo({ project, slot, index, plan }) {
 
 const TABS = [['plan', 'Plan'], ['contractors', 'By contractor'], ['week', 'This week']]
 
-export default function Project({ projectId, tab }) {
+export default function Project({ projectId, tab: asked }) {
   const { projects, units, works, trades, can, useImage } = useData()
   const open = useOpen()
+  const tabs = TABS.filter(([name]) => name !== 'contractors' || can.may('seeContractors'))
+  const tab = tabs.some(([name]) => name === asked) ? asked : 'plan'
   const [unitId, setUnitId] = useState(null)
   const project = projects.find((p) => p.id === projectId)
   const plan = useImage(projectId, 'plan')
@@ -71,10 +73,10 @@ export default function Project({ projectId, tab }) {
         <div className="hero">{['photo1', 'photo2', 'photo3'].map((slot, i) => <Photo key={slot} project={project} slot={slot} index={i} plan={plan} />)}</div>
         <div className="top">
           <div className="tt"><h1 dir="auto">{project.name}</h1><div className="sub2" dir="auto">{project.description}</div></div>
-          {can.edit(projectId) && <button className="chip" type="button" onClick={() => open('weights', { projectId })}>Weights</button>}
+          {can.may('weights', projectId) && <button className="chip" type="button" onClick={() => open('weights', { projectId })}>Weights</button>}
         </div>
         <div className="seg" id="tabs" role="group" aria-label="View">
-          {TABS.map(([name, text]) => (
+          {tabs.map(([name, text]) => (
             <button type="button" key={name} aria-pressed={tab === name} onClick={() => navigate(projectId, name)}>
               {text}{name === 'week' && urgent > 0 && <span className="bdg">{urgent}</span>}
             </button>

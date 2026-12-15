@@ -24,8 +24,8 @@ test('only admins can add projects', () => {
   expect(screen.queryByRole('button', { name: '+ Add project' })).toBeNull()
 })
 test('an empty start tells each person what to do', () => {
-  show(<Home />, makeData({ projects: [], role: 'manager' }))
-  expect(screen.getByText(/No projects yet/)).toBeVisible()
+  show(<Home />, makeData({ projects: [] }))
+  expect(screen.getByText(/No projects yet. Add one, or restore/)).toBeVisible()
 })
 test('signing out with unsent changes asks first', async () => {
   const session = { signOut: vi.fn() }
