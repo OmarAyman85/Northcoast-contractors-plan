@@ -1,0 +1,122 @@
+import { useState } from 'react'
+import { useData } from '../data/contexts.js'
+import { mainContractor } from '../logic/contractors.js'
+import { todayIso } from '../logic/dates.js'
+import { buildRows, unitFlags, unitProgress } from '../logic/progress.js'
+
+const BANDS = ['#dfe8ee', '#a9c9df', '#2f77a8', '#1d5f8e']
+const PEOPLE = ['#2f66c9', '#e08a1e', '#1f9a8f', '#a8478c', '#5b9a2f', '#c2453d']
+const DONE = '#1d5f8e', ACTIVE = '#a9c9df', OPEN = '#e0a020', ABSENT = '#c5ced6', NOBODY = '#9aa6b0'
+
+export function fillFor(rows, { trade, mode, contractors, mains }) {
+  if (trade) {
+    const row = rows.find((r) => r.tradeId === trade)
+    if (!row) return { color: ABSENT, label: 'n/a' }
+    if (row.done) return { color: DONE, label: 'done' }
+    const name = contractors.find((c) => c.id === row.contractorIds[0])?.name
+    return name ? { color: ACTIVE, label: name.split(' ')[0] } : { color: OPEN, label: '—' }
+  }
+  const percent = Math.round(unitProgress(rows) * 100)
+  const label = percent + '%'
+  if (mode === 'contractor') {
+    const main = mains.indexOf(mainContractor(rows, contractors))
+    return { color: main < 0 ? NOBODY : PEOPLE[main % PEOPLE.length], label }
+  }
+  return { color: BANDS[percent < 20 ? 0 : percent < 40 ? 1 : percent < 60 ? 2 : 3], label }
+}
+
+const Key = ({ items }) => (
+  <div className="lg">
+    {items.map(([color, text]) => <span key={text}><s style={{ background: color }} />{text}</span>)}
+    <span><s style={{ background: '#8a4b00', borderRadius: '50%' }} />Late or problem</span>
+  </div>
+)
+
+const article = (word) => (/^[aeiou]/i.test(word) ? 'an ' : 'a ') + word
+
+export default function PlanView({ project, onUnit, selected }) {
+  const { units, works, trades, contractors, useImage } = useData()
+  const [trade, setTrade] = useState(null)
+  const [mode, setMode] = useState('progress')
+  const id = project.id
+  const image = useImage(id, 'plan')
+  const today = todayIso()
+  const wide = project.planWidth > project.planHeight * 1.3
+
+  const list = units[id].map((unit) => {
+    const rows = buildRows(works[id], trades[id], unit.id, today)
+    return { unit, rows, flags: unitFlags(rows, today) }
+  })
+  const used = new Set(list.map((u) => mainContractor(u.rows, contractors)))
+  const mains = contractors.filter((c) => used.has(c.id)).map((c) => c.id)
+  const nameOf = (cid) => contractors.find((c) => c.id === cid).name
+
+  const legend = trade
+    ? [[DONE, 'Done'], [ACTIVE, 'In progress (contractor name)'], [OPEN, 'Not assigned'], [ABSENT, 'Not on this ' + project.unitWord]]
+    : mode === 'progress'
+      ? BANDS.map((c, i) => [c, ['0–19%', '20–39%', '40–59%', '60%+'][i]])
+      : [...mains.map((c, i) => [PEOPLE[i % PEOPLE.length], nameOf(c)]), [NOBODY, 'Unassigned']]
+
+  return (
+    <section className="view" id="v-plan">
+      <div className="chips" id="chips" role="group" aria-label="Trade">
+        {[{ id: null, name: 'All trades' }, ...trades[id]].map((t) => (
+          <button className="chip" type="button" key={t.id} aria-pressed={trade === t.id} onClick={() => setTrade(t.id)}>{t.name}</button>
+        ))}
+      </div>
+      {!trade && (
+        <div className="cb">
+          Color by
+          <div className="seg" role="group" aria-label="Color by">
+            {[['progress', 'Progress'], ['contractor', 'Contractor']].map(([m, text]) => (
+              <button type="button" key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{text}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      <p className="hint">{wide && <span className="swipe">Swipe the plan sideways to see everything. </span>}Tap {article(project.unitWord)} to open its trades.</p>
+      <div className="pb">
+        <div className="plan" style={{ minWidth: wide ? 640 : undefined, aspectRatio: `${project.planWidth}/${project.planHeight}` }}>
+          {image && <img src={image} alt={project.name + ' master plan'} />}
+          <svg viewBox={`0 0 ${project.planWidth} ${project.planHeight}`}>
+            {list.map(({ unit, rows, flags }) => {
+              const { x, y, w, h } = unit.rect
+              const { color, label } = fillFor(rows, { trade, mode, contractors, mains })
+              const size = Math.min(w * 0.185, h * 0.25)
+              const radius = size / 2
+              const marked = flags.late > 0 || flags.problem > 0
+              const open = () => onUnit(unit.id)
+              return (
+                <g
+                  key={unit.id}
+                  id={'lot-' + unit.id}
+                  className={'lot' + (selected === unit.id ? ' sel' : '')}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${unit.title}, ${Math.round(unitProgress(rows) * 100)} percent done${marked ? ', late or problem' : ''}`}
+                  onClick={open}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return
+                    e.preventDefault()
+                    open()
+                  }}
+                >
+                  <rect x={x} y={y} width={w} height={h} rx={size / 4} style={{ fill: color }} strokeDasharray={unit.mock ? '5 3' : undefined} />
+                  <text x={x + w / 2} y={y + h / 2 - 2} style={{ fontSize: size }}>{unit.label}</text>
+                  <text x={x + w / 2} y={y + h / 2 + size + 2} style={{ fontSize: size * 0.92 }}>{label}</text>
+                  {marked && (
+                    <g>
+                      <circle cx={x + w - radius - 2} cy={y + radius + 2} r={radius} fill="#8a4b00" stroke="#fff" strokeWidth="2" />
+                      <text x={x + w - radius - 2} y={y + radius * 1.5 + 2} style={{ fontSize: radius * 1.5, stroke: 'none' }}>!</text>
+                    </g>
+                  )}
+                </g>
+              )
+            })}
+          </svg>
+        </div>
+      </div>
+      <Key items={legend} />
+    </section>
+  )
+}

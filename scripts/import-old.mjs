@@ -15,6 +15,8 @@ const RENAMED = {
   'final plaster ceiling': ['Plastering', 'Final ceiling'],
   'final plasterwalls': ['Plastering', 'Final walls'],
 }
+// the order today's page shows them in
+const ORDER = ['Block works', 'Electric', 'Plumbing', 'Plastering', 'Ceramic flooring', 'Bathroom walls', 'Painting']
 const EXPECTED = { almond: { units: 16, works: 192, done: 45 }, seafront: { units: 18, works: 126, done: 0 } }
 
 export function convert(D, images) {
@@ -35,14 +37,15 @@ export function convert(D, images) {
       add('/units/' + label, { label, building: u.b, title: u.title, rect: { x, y, w, h }, mock: u.mock, pm: [], sup: [] })
       const works = []
       for (const t of u.trades) {
-        const [name, step = ''] = RENAMED[t.n.toLowerCase()] ?? [t.n]
-        works.push({ name, step, t })
+        const known = RENAMED[t.n.toLowerCase()]
+        const [name, step = ''] = known ?? [t.n]
+        works.push({ name, step, t, known })
         if (step === 'First fix') (STEPS[name] ?? []).slice(1).forEach((s) => works.push({ name, step: s }))
       }
-      works.forEach(({ name, step, t }, order) => {
+      works.forEach(({ name, step, t, known }, order) => {
         if (!trades.has(name)) {
           trades.set(name, 't' + (trades.size + 1))
-          add('/trades/' + trades.get(name), { name, weight: 1, order: trades.size - 1 })
+          add('/trades/' + trades.get(name), { name, weight: 1, order: known ? ORDER.indexOf(name) : trades.size - 1 })
         }
         const people = (t?.w ?? '').split('&').map((s) => s.trim()).filter(Boolean)
         add(`/works/${label}-${order + 1}`, {

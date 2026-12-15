@@ -146,3 +146,6 @@ body.open .app{padding-bottom:68vh}
 @media(min-width:700px){
  .modal-dialog{align-items:center;padding:24px 0;max-width:520px}.modal-dialog.wide{max-width:760px}.modal-content{border-radius:20px;max-height:84vh;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 }
+.plan img{position:absolute;inset:0;height:100%}.lot{scroll-margin:90px}label.cam{display:grid;place-items:center;cursor:pointer}.cam:focus-within{outline:3px solid #fff}
+@media(max-width:699.98px){body:has(.modal.low) .app{padding-bottom:68vh}}
+@media(min-width:700px){.swipe{display:none}}

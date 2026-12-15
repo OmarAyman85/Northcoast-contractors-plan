@@ -1,0 +1,62 @@
+import { screen, within } from '@testing-library/react'
+import { describe, expect, test } from 'vitest'
+import { buildRows } from '../src/logic/progress.js'
+import { fillFor } from '../src/screens/PlanView.jsx'
+import Project from '../src/screens/Project.jsx'
+import { navigate } from '../src/ui/history.js'
+import { makeData, show, work } from './helpers.jsx'
+
+const trades = [{ id: 't', name: 'T', weight: 1, order: 0 }]
+const contractors = [{ id: 'c1', name: 'Ann Lee' }]
+const rowsWith = (done, all, more) => buildRows(Array.from({ length: all }, (_, i) => work('u', 't', { step: 's' + i, done: i < done, ...more })), trades, 'u', '2026-12-15')
+const fill = (rows, o) => fillFor(rows, { trade: null, mode: 'progress', contractors, mains: ['c1'], ...o })
+
+describe('unit colours', () => {
+  test.each([[0, '#dfe8ee'], [19, '#dfe8ee'], [20, '#a9c9df'], [39, '#a9c9df'], [40, '#2f77a8'], [59, '#2f77a8'], [60, '#1d5f8e'], [100, '#1d5f8e']])('%i%% is %s', (n, color) => {
+    expect(fill(rowsWith(n, 100))).toEqual({ color, label: n + '%' })
+  })
+  test.each([
+    ['done', rowsWith(1, 1), '#1d5f8e'],
+    ['Ann', rowsWith(0, 1, { contractorIds: ['c1'] }), '#a9c9df'],
+    ['—', rowsWith(0, 1), '#e0a020'],
+    ['n/a', [], '#c5ced6'],
+  ])('one trade shows "%s"', (label, rows, color) => {
+    expect(fill(rows, { trade: 't' })).toEqual({ color, label })
+  })
+})
+
+const start = (data) => {
+  navigate('p')
+  return show(<Project projectId="p" tab="plan" />, data)
+}
+test('units open by click, Enter and Space, and say their progress', async () => {
+  const { user } = start()
+  const unit = screen.getByRole('button', { name: 'Unit 1A, 79 percent done' })
+  for (const go of [() => user.click(unit), () => (unit.focus(), user.keyboard('{Enter}')), () => (unit.focus(), user.keyboard(' '))]) {
+    await go()
+    expect(screen.getByRole('dialog', { name: 'Unit 1A' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+  }
+})
+test('a late or often postponed unit is marked', () => {
+  const data = makeData()
+  data.works.p[3].deadline = '2020-01-01'
+  data.works.p[4].postponed = 3
+  start(data)
+  expect(screen.getByRole('button', { name: /Unit 1A.*late or problem/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Unit 2A.*late or problem/ })).toBeInTheDocument()
+})
+test('the button row holds only Home, Chat and History', () => {
+  start()
+  expect(within(document.getElementById('qa')).getAllByRole('button').map((b) => b.textContent)).toEqual(['⌂ Home', '💬 Chat', 'History'])
+})
+test('photos can be changed only by people who can edit', () => {
+  start(makeData({ role: 'supervisor' }))
+  expect(screen.queryByRole('button', { name: /Change photo/ })).toBeNull()
+})
+test('choosing a trade relabels the units', async () => {
+  const { user } = start()
+  await user.click(screen.getByRole('button', { name: 'Painting' }))
+  expect(within(screen.getByRole('button', { name: /Unit 1A/ })).getByText('n/a')).toBeInTheDocument()
+  expect(within(screen.getByRole('button', { name: /Unit 2A/ })).getByText('—')).toBeInTheDocument()
+})
