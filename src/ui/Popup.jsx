@@ -6,7 +6,7 @@ import { Back, Cross } from './icons.jsx'
 const Inside = createContext(false)
 
 /** A popup opened from another takes its place (theme.css hides the one below) and leads back to it.
- * `sheet`: on phones it stays low, so the page behind is visible and usable. `wide`: room for two columns. */
+ * `sheet`: on phones it stays low, so the chosen unit stays visible above it. `wide`: room for two columns. */
 export default function Popup({ title, subtitle, onClose, sheet, wide, children }) {
   const inside = useContext(Inside)
   const close = useRef(onClose)
@@ -17,7 +17,6 @@ export default function Popup({ title, subtitle, onClose, sheet, wide, children 
       show
       onHide={onClose}
       animation={false}
-      enforceFocus={!sheet}
       aria-label={title}
       className={sheet ? 'low' : ''}
       backdropClassName={sheet ? 'low' : ''}

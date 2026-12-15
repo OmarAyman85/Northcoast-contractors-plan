@@ -131,20 +131,21 @@ body.open .app{padding-bottom:68vh}
 /* popups: React-Bootstrap Modal in the original sheet's clothes */
 .modal-backdrop{--bs-backdrop-bg:rgb(10,20,28);--bs-backdrop-opacity:.55;animation:fadein .2s both}
 .modal-dialog{margin:0 auto;max-width:560px;min-height:100%;display:flex;align-items:flex-end}
-.modal-content{border:0;background:var(--sf);color:var(--fg);border-radius:20px 20px 0 0;max-height:88vh;max-height:88dvh;overflow:auto;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));animation:rise .28s cubic-bezier(.2,.8,.3,1) backwards}
+.modal-content{border:0;background:var(--sf);color:var(--fg);border-radius:20px 20px 0 0;max-height:88vh;max-height:88dvh;overflow:auto;overscroll-behavior:contain;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));animation:rise .28s cubic-bezier(.2,.8,.3,1) backwards}
+/* a finger outside the popup must not scroll the page: iPhones can ignore the lock on body */
+.modal{touch-action:pinch-zoom}
 .ph2{display:flex;align-items:center;gap:8px;position:sticky;top:0;background:var(--sf);z-index:3;padding:12px 8px 6px 16px}.ph2 h2{margin:0;font-size:20px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
 .pbody{padding:2px 16px 8px}.pbody>.mi,.pbody>.lgi{margin:0 -16px;width:calc(100% + 32px)}.lgi.first{border-top:0}
 .mi.armed,.chip.armed{color:var(--bad)}.chip.armed{border-color:var(--bad)}.big.danger{background:var(--bad);border-color:var(--bad)}
 @media(max-width:699.98px){
- .modal-backdrop.low{display:none}.modal.low{pointer-events:none}.modal.low .modal-content{pointer-events:auto;max-height:66vh;max-height:66dvh;box-shadow:0 -8px 30px rgba(0,0,0,.28)}
+ .modal-backdrop.low{display:none}.modal.low .modal-content{max-height:66vh;max-height:66dvh;box-shadow:0 -8px 30px rgba(0,0,0,.28)}
  .modal.low .modal-content::before{content:"";position:sticky;top:0;width:40px;height:4px;border-radius:2px;background:var(--ln);margin:8px auto -4px;flex:none}
- body.modal-open:has(.modal.low){overflow:auto!important}
 }
 @media(min-width:700px){
  .modal-dialog{align-items:center;padding:24px 0;max-width:520px}.modal-dialog.wide{max-width:760px}.modal-content{border-radius:20px;max-height:84vh;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 }
 .plan img{position:absolute;inset:0;height:100%}.lot{scroll-margin:90px}label.cam{display:grid;place-items:center;cursor:pointer}.cam:focus-within{outline:3px solid #fff}
-@media(max-width:699.98px){body:has(.modal.low) .app{padding-bottom:68vh}}
+@media(max-width:699.98px){body:has(.modal.low) .app{padding-bottom:68vh;transition:none}}
 @media(min-width:700px){.swipe{display:none}}
 .pbody>.tools,.pbody>.ban{margin-left:0;margin-right:0}.pbody>.tools{padding:10px 0 0}.pbody>.grp{margin:0 -16px}.ban{margin:8px 0 0}.sh,.grab{display:none}
 .form{display:grid;gap:12px;padding:4px 0}.form p{margin:0}.gap{width:14px;flex:none}.steps .addrow,.form .addrow{margin:0}
