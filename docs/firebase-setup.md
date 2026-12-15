@@ -62,10 +62,30 @@ In the GitHub repo:
 3. Push `react-app`. The **Actions** tab shows the progress.
 
 ## 8. Sign in and load the data
-1. Open the app and sign in with that email and password.
+1. Open the app and sign in with that email and password. This first visit creates the four starting roles: Admin, Project manager, Manager and Supervisor.
 2. Open **App → Restore backup** and choose `import-data/start.backup.json`. Almond should show 20% and Sea Front 0%.
 3. Add everyone else in **App → People** (or **People** in the top bar on a computer): type an email and a password for each person and give it to them. Their email does not have to be a real one.
+
+4. Open a project, then **Project → Project settings**, and tick who works on it. People see only the projects they are ticked on, unless their role covers every project.
+
+## 9. Decide what each role sees and does
+Open **App → Roles and access**. Choose a role, switch rules on or off, then **Save changes**. The change reaches open phones and computers by itself.
+
+- **+ Add role** starts a role with everything off.
+- **Remove** works only when nobody has the role, not even someone switched off.
+- The Admin role always has everything. Only admins see People, backups and this list.
 
 Someone forgot their password? Delete their account in **Authentication → Users**, then choose **New password** next to their name in **App → People** (or **People** in the top bar on a computer).
 
 Leave sign-up turned on in Firebase. The People screen needs it, and an account alone gives no access.
+
+## Updating from a version without roles
+Choose a quiet moment. Between steps 2 and 4 only admins can work.
+
+1. As admin, download a backup: **App → Download backup**.
+2. Send the new permission rules, as in step 5 above.
+3. Push `react-app` straight after. Publishing takes about 2 minutes.
+4. As admin, open the app and accept the new version. This creates the roles and keeps everyone on the projects they had.
+5. Open **App → Roles and access** and **Project settings** and check that they look right. Then ask a manager and a supervisor to sign in.
+
+If something is wrong before step 4, send the old rules again. After step 4 the old lists of managers and supervisors are gone, so stay on the new version. Older backup files still work in it.

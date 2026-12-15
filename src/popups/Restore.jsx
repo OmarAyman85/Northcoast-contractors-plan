@@ -36,7 +36,7 @@ export default function Restore({ onClose }) {
   return (
     <Popup title="Restore backup" onClose={progress ? () => false : onClose}>
       <div className="form">
-        <p>Everything in the file replaces the current version, including people's roles and anyone switched off since then. Things added after the backup stay, and your own access does not change.</p>
+        <p>Everything in the file replaces the current version, including people's roles and anyone switched off since then. Roles in the file replace the current ones. Things added after the backup stay, and your own access does not change.</p>
         {!progress && <label className="fl"><span>Backup file</span><input className="fi" type="file" accept=".json,application/json" onChange={choose} /></label>}
         {error && <p className="err" role="alert">{error}</p>}
         {backup && !progress && (

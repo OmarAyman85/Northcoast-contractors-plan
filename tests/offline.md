@@ -24,3 +24,6 @@ Development build against the local emulators, in desktop Chrome, as the test ma
 | Manager signs in | Only the assigned project is shown |
 | "See comments" switched off while the manager has a comment open | The page reloads by itself; the comment is no longer stored in the browser |
 | Manager ticks a work without a connection, "Tick works" is switched off, connection returns | "Not saved: marked done: Block works · BL52 · A", the tick is undone, the tick boxes are gone |
+| Data from before roles existed, opened by an admin | Roles created, assignments kept, old lists removed |
+| Project manager and supervisor sign in | Only the assigned project; the supervisor has ticks, team and notes, and no editing |
+| Supervisor is given a new role that only sees comments, while the app is open | The page reloads by itself; contractor names, chat and ticks are gone, and no contractor name is stored in the browser |

@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { initializeApp } from 'firebase/app'
 import { connectFirestoreEmulator, doc, getFirestore, setDoc, terminate, updateDoc, writeBatch } from 'firebase/firestore'
+import { STARTING_ROLES } from '../src/logic/access.js'
 import { decodeDocs } from '../src/logic/backup.js'
 
 const DATA = 'import-data/start.backup.json'
@@ -21,6 +22,7 @@ for (const { email, password, name, role } of people) {
   if (!res.ok) throw new Error(await res.text())
   await setDoc(doc(db, 'members', email), { uid: (await res.json()).localId, name, role, active: true })
 }
+for (const { id, ...role } of STARTING_ROLES) await setDoc(doc(db, 'roles', id), role)
 if (existsSync(DATA)) {
   const docs = decodeDocs(JSON.parse(readFileSync(DATA)))
   for (let i = 0; i < docs.length; i += 200) {
@@ -28,7 +30,7 @@ if (existsSync(DATA)) {
     docs.slice(i, i + 200).forEach((d) => batch.set(doc(db, d.path), d.data))
     await batch.commit()
   }
-  await updateDoc(doc(db, 'projects/almond'), { people: ['manager@example.com', 'supervisor@example.com'] })
+  await updateDoc(doc(db, 'projects/almond'), { people: ['projectmanager@example.com', 'manager@example.com', 'supervisor@example.com'] })
   console.log(`Loaded ${docs.length} documents`)
 }
 await terminate(db)

@@ -1,5 +1,6 @@
 [
   { "email": "admin@example.com", "password": "admin-local", "name": "Test Admin", "role": "admin" },
+  { "email": "projectmanager@example.com", "password": "projectmanager-local", "name": "Test Project Manager", "role": "projectManager" },
   { "email": "manager@example.com", "password": "manager-local", "name": "Test Manager", "role": "manager" },
   { "email": "supervisor@example.com", "password": "supervisor-local", "name": "Test Supervisor", "role": "supervisor" }
 ]
