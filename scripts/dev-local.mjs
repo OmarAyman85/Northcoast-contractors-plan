@@ -16,10 +16,10 @@ for (const { email, password, name, role } of people) {
   const res = await fetch(`http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/${projectId}/accounts`, {
     method: 'POST',
     headers: { authorization: 'Bearer owner', 'content-type': 'application/json' },
-    body: JSON.stringify({ email, password, emailVerified: true }),
+    body: JSON.stringify({ email, password, emailVerified: false }),
   })
   if (!res.ok) throw new Error(await res.text())
-  await setDoc(doc(db, 'members', email), { name, role, active: true })
+  await setDoc(doc(db, 'members', email), { uid: (await res.json()).localId, name, role, active: true })
 }
 if (existsSync(DATA)) {
   const docs = decodeDocs(JSON.parse(readFileSync(DATA)))

@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
-import {
-  createUserWithEmailAndPassword, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut,
-} from 'firebase/auth'
+import { onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth'
 import { clearIndexedDbPersistence, doc, onSnapshot, terminate } from 'firebase/firestore'
 import { auth, db } from './firebase.js'
 import { createOutbox } from './outbox.js'
@@ -21,19 +19,8 @@ async function leave(notice) {
   location.reload()
 }
 
-/** After the email link is opened, the rules need a token that says so; the stored one can still say no for an hour. */
-export async function carryConfirmation(user) {
-  try {
-    if (!(await user.getIdTokenResult()).claims.email_verified) await user.getIdToken(true)
-  } catch {
-    // no connection: go on with what is stored on the device
-  }
-}
-
 export function SessionProvider({ children }) {
   const [user, setUser] = useState(undefined) // undefined: not known yet
-  const [confirmed, setConfirmed] = useState(false)
-  const [checking, setChecking] = useState(false)
   const [member, setMember] = useState(undefined) // null: the server says there is no access
   const [notice] = useState(() => {
     const text = sessionStorage.getItem(NOTICE)
@@ -46,22 +33,13 @@ export function SessionProvider({ children }) {
       onAuthStateChanged(auth, (u) => {
         setUser(u)
         setMember(undefined)
-        // who was let in before already has a good token, and must not wait for a weak signal
-        setConfirmed(!!u?.emailVerified && !!localStorage.getItem(WAS_IN))
-        setChecking(!!u?.emailVerified && !localStorage.getItem(WAS_IN))
-        if (u?.emailVerified && !localStorage.getItem(WAS_IN))
-          carryConfirmation(u).then(() => {
-            if (auth.currentUser !== u) return
-            setConfirmed(true)
-            setChecking(false)
-          })
       }),
     [],
   )
 
   const email = user?.email?.toLowerCase()
   useEffect(() => {
-    if (!email || !confirmed) return
+    if (!email) return
     return onSnapshot(
       doc(db, 'members', email),
       { includeMetadataChanges: true },
@@ -77,10 +55,10 @@ export function SessionProvider({ children }) {
       },
       () => setMember(null),
     )
-  }, [email, confirmed])
+  }, [email])
 
   const state =
-    user === undefined || checking ? 'loading' : !user ? 'signedOut' : !confirmed ? 'unverified' : member === undefined ? 'loading' : member ? 'ready' : 'noAccess'
+    user === undefined ? 'loading' : !user ? 'signedOut' : member === undefined ? 'loading' : member ? 'ready' : 'noAccess'
 
   const value = {
     state,
@@ -88,17 +66,7 @@ export function SessionProvider({ children }) {
     email,
     notice,
     signIn: (mail, password) => signInWithEmailAndPassword(auth, mail, password),
-    create: async (mail, password) => sendEmailVerification((await createUserWithEmailAndPassword(auth, mail, password)).user),
     reset: (mail) => sendPasswordResetEmail(auth, mail),
-    resend: () => sendEmailVerification(user),
-    refresh: async () => {
-      await user.reload()
-      if (user.emailVerified) {
-        await user.getIdToken(true) // the rules read the token, so it must carry the confirmation
-        setConfirmed(true)
-      }
-      return user.emailVerified
-    },
     signOut: () => leave(),
   }
   return <SessionContext value={value}>{children}</SessionContext>

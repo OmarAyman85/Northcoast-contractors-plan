@@ -1,50 +1,115 @@
 import { useState } from 'react'
+import { createAccount } from '../data/accounts.js'
 import { useData } from '../data/contexts.js'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
 import Popup from '../ui/Popup.jsx'
 
 const ROLES = ['admin', 'manager', 'supervisor']
 const EMAIL = /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/ // no slash: the email is the document's name
+const WHY = {
+  'auth/email-already-in-use': 'This email already has an account. Delete it in Firebase (Authentication → Users), then try again.',
+  'auth/network-request-failed': 'No connection. Try again when you are online.',
+  'auth/too-many-requests': 'Too many tries. Wait a few minutes.',
+  'auth/weak-password': 'Use a stronger password.',
+  'auth/invalid-email': 'Check the email address.',
+}
 const Roles = () => ROLES.map((r) => <option key={r} value={r}>{r[0].toUpperCase() + r.slice(1)}</option>)
+const PasswordField = ({ label }) => (
+  <label className="fl"><span>{label}</span><input className="fi" name="password" type="text" autoCapitalize="none" autoComplete="off" spellCheck="false" /></label>
+)
+
+/** Runs `save(uid)` once the account exists. `error` holds the text to show. */
+function useAccount() {
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const create = async (email, password, save) => {
+    if (password.length < 6) return setError('Use a password of at least 6 characters.')
+    setError('')
+    setBusy(true)
+    try {
+      save(await createAccount(email, password))
+    } catch (e) {
+      setError(WHY[e.code] ?? 'The account was not created. Try again.')
+    }
+    setBusy(false)
+  }
+  return { error, setError, busy, create }
+}
+
+function NewPassword({ person, onClose, onDone }) {
+  const { actions } = useData()
+  const { error, busy, create } = useAccount()
+  const submit = (e) => {
+    e.preventDefault()
+    const password = new FormData(e.target).get('password').trim()
+    create(person.id, password, (uid) => {
+      actions.updateMember(person, { uid })
+      onDone(password)
+      onClose()
+    })
+  }
+  return (
+    <Popup title="New password" subtitle={person.name} onClose={onClose}>
+      <form className="form" onSubmit={submit} noValidate>
+        <p>1. In the Firebase console, open Authentication → Users and delete {person.id}.</p>
+        <p>2. Type a new password here. Their role, projects and comments stay as they are.</p>
+        <PasswordField label={'New password for ' + person.name} />
+        <p className="err" role="alert">{error}</p>
+        <button className="big" type="submit" disabled={busy}>Save new password</button>
+      </form>
+    </Popup>
+  )
+}
 
 export default function People({ onClose }) {
   const { member, actions, useMembers } = useData()
   const list = useMembers()
-  const [error, setError] = useState('')
+  const { error, setError, busy, create } = useAccount()
+  const [ready, setReady] = useState(null) // {name, id, password}: to pass on to the person
+  const [renewing, setRenewing] = useState(null)
   const add = (e) => {
     e.preventDefault()
-    const fields = new FormData(e.target)
+    const form = e.target
+    const fields = new FormData(form)
     const id = fields.get('email').trim().toLowerCase()
     const name = fields.get('name').trim()
+    const password = fields.get('password').trim()
+    setReady(null)
     if (!name) return setError('Enter a name.')
     if (!EMAIL.test(id)) return setError('Check the email address.')
     if (!list || list.some((m) => m.id === id)) return setError('This email is already on the list.')
-    actions.addMember({ id, name, role: fields.get('role'), active: true })
-    setError('')
-    e.target.reset()
+    create(id, password, (uid) => {
+      actions.addMember({ id, uid, name, role: fields.get('role'), active: true })
+      setReady({ name, id, password })
+      form.reset()
+    })
   }
   return (
     <Popup title="People" onClose={onClose}>
-      <p className="hint">Add someone's email here first. Then they open the app and choose “First time? Create your password”. Pick their projects in Project settings.</p>
+      <p className="hint">Create an email and password for each person and give it to them. The email does not have to be a real one. Pick their projects in Project settings.</p>
       {list?.map((m) => {
         const self = m.id === member.id
         return (
           <div className={'lgi urow' + (m.active ? '' : ' off')} role="group" aria-label={m.name} key={m.id}>
             <div className="who"><b dir="auto">{m.name}</b><small>{m.id}{!m.active && ' · switched off'}{self && ' · you'}</small></div>
             <select aria-label={'Role of ' + m.name} value={m.role} disabled={self} onChange={(e) => actions.updateMember(m, { role: e.target.value })}><Roles /></select>
+            {!self && <button className="lk" type="button" onClick={() => setRenewing(m)}>New password</button>}
             {!self && (m.active
               ? <ConfirmButton className="lk" label="Switch off" confirmLabel="Tap again to switch off" onConfirm={() => actions.updateMember(m, { active: false })} />
               : <button className="lk" type="button" onClick={() => actions.updateMember(m, { active: true })}>Switch on</button>)}
           </div>
         )
       })}
+      {ready && <p className="ban" role="status">Give {ready.name} this email and password: {ready.id} · {ready.password}</p>}
       <form className="form" onSubmit={add} noValidate>
         <label className="fl"><span>Name</span><input className="fi" name="name" dir="auto" maxLength={60} /></label>
         <label className="fl"><span>Email</span><input className="fi" name="email" type="text" inputMode="email" autoCapitalize="none" autoComplete="off" /></label>
+        <PasswordField label="Password" />
         <label className="fl"><span>Role</span><select className="fi" name="role" defaultValue="supervisor"><Roles /></select></label>
         <p className="err" role="alert">{error}</p>
-        <button className="big" type="submit">+ Add person</button>
+        <button className="big" type="submit" disabled={busy}>+ Add person</button>
       </form>
+      {renewing && <NewPassword person={renewing} onClose={() => setRenewing(null)} onDone={(password) => setReady({ ...renewing, password })} />}
     </Popup>
   )
 }

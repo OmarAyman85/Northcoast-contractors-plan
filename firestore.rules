@@ -2,10 +2,10 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
     function email() { return request.auth.token.email.lower(); }
-    function confirmed() { return request.auth != null && request.auth.token.email_verified == true; }
     function mePath() { return /databases/$(db)/documents/members/$(email()); }
     function me() { return get(mePath()).data; }
-    function active() { return confirmed() && exists(mePath()) && me().active == true; }
+    // Anyone can register any email, so the entry names the one account the admin created for it.
+    function active() { return request.auth != null && exists(mePath()) && me().active == true && me().uid == request.auth.uid; }
     function admin() { return active() && me().role == 'admin'; }
     function project(p) { return get(/databases/$(db)/documents/projects/$(p)).data; }
     function manages(p) { return active() && me().role == 'manager' && email() in project(p).managers; }
@@ -23,7 +23,7 @@ service cloud.firestore {
     function mine() { return resource.data.by == email(); }
 
     match /members/{id} {
-      allow get: if confirmed() && (id == email() || admin());
+      allow get: if request.auth != null && ((id == email() && (resource == null || resource.data.uid == request.auth.uid)) || admin());
       allow list: if admin();
       allow write: if admin() && id != email();
     }

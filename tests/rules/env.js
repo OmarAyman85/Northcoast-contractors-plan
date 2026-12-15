@@ -18,7 +18,7 @@ export const startEnv = () =>
   })
 
 export const dbFor = (env, email, token = {}) =>
-  env.authenticatedContext(email, { email, email_verified: true, ...token }).firestore()
+  env.authenticatedContext(token.uid ?? 'uid-' + email, { email }).firestore()
 
 export const past = Timestamp.fromMillis(1700000000000)
 
@@ -27,7 +27,7 @@ export async function seed(env) {
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore()
     const put = (path, data) => setDoc(doc(db, path), data)
-    const member = (email, name, role, active = true) => put('members/' + email, { name, role, active })
+    const member = (email, name, role, active = true) => put('members/' + email, { uid: 'uid-' + email, name, role, active })
     await member(people.admin, 'Admin', 'admin')
     await member(people.manager, 'Manager', 'manager')
     await member(people.otherManager, 'Other', 'manager')

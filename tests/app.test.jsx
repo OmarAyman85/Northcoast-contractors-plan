@@ -4,5 +4,5 @@ import App from '../src/App.jsx'
 
 test('a signed-out visitor sees the sign-in screen', async () => {
   render(<App />)
-  expect(await screen.findByRole('heading', { name: 'Northcoast Plan' })).toBeVisible()
+  expect(await screen.findByRole('heading', { name: 'SCAS Residential' })).toBeVisible()
 })

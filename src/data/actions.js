@@ -144,7 +144,7 @@ export function makeActions({ db, member, data, onCommit }) {
     addMember: ({ id, ...fields }) => save(null, `added ${fields.name}: ${fields.role}`, (b) => b.set(at('members', id), fields)),
     // only the changed field: sent late, it must not undo what another admin did meanwhile
     updateMember: (m, fields) =>
-      save(null, `${fields.role ? `made ${m.name} ${fields.role}` : `switched ${fields.active ? 'on' : 'off'} ${m.name}`}`, (b) => b.update(at('members', m.id), fields)),
+      save(null, fields.uid ? `gave ${m.name} a new password` : fields.role ? `made ${m.name} ${fields.role}` : `switched ${fields.active ? 'on' : 'off'} ${m.name}`, (b) => b.update(at('members', m.id), fields)),
     saveProject: (project, fields) =>
       save(project.id, `updated project ${fields.name ?? project.name}`, (b) => b.update(at('projects', project.id), fields)),
     setImage: (p, slot, image) => save(p, `changed ${slot}`, (b) => b.set(inside(p, 'images', slot), { data: image, updatedAt: serverTimestamp() })),

@@ -30,7 +30,7 @@ export function toIcs(project, works, trades, units, contractors) {
     const people = work.contractorIds.map((id) => contractors.find((c) => c.id === id)?.name).filter(Boolean).join(' & ')
     return [
       'BEGIN:VEVENT',
-      `UID:${project.id}-${work.id}@northcoast-plan`,
+      `UID:${project.id}-${work.id}@scas-residential`,
       'DTSTAMP:' + now,
       'DTSTART;VALUE=DATE:' + compact(work.deadline),
       'DTEND;VALUE=DATE:' + compact(nextDay(work.deadline)),
@@ -39,6 +39,6 @@ export function toIcs(project, works, trades, units, contractors) {
       'END:VEVENT',
     ]
   })
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Northcoast Plan//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', ...events, 'END:VCALENDAR']
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SCAS Residential//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', ...events, 'END:VCALENDAR']
   return lines.map(fold).join('\r\n') + '\r\n'
 }

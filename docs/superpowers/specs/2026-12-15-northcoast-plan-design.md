@@ -1,4 +1,4 @@
-# Northcoast Plan: design
+# SCAS Residential: design
 
 Date: 2026-12-15. Status: approved by the owner on 2026-12-15.
 Items marked **[call]** were chosen by Claude, not stated by the owner. Everything else was decided in conversation.
@@ -60,7 +60,7 @@ The visual reference is the approved "Enhanced" mockup: `.superpowers/brainstorm
 
 ### Screen list
 
-- **Sign in:** email and password, "First time? Create your password", "Forgot password". See section 8.
+- **Sign in:** email and password, "Forgot password". See section 8.
 - **Home:** logo, welcome, project cards with progress and late count. Admins see "Add project".
 - **Project:** three photos; a button row with **Home, Chat and History only**; title and sync badge; ⋯ menu; project switch; tabs Plan, By contractor, This week.
 - **Plan:** trade buttons, Color by Progress or Contractor, tappable units, legend, late marker.
@@ -81,7 +81,7 @@ Popups close with ×, Escape, a tap outside, or the phone's Back button **[call]
 ## 7. Data (Firestore)
 
 ```
-members/{email}              name, role: admin|manager|supervisor, active
+members/{email}              uid, name, role: admin|manager|supervisor, active
 contractors/{id}             name
 projects/{id}                name, description, unitWord,
                              managers[emails], supervisors[emails], planWidth, planHeight
@@ -138,7 +138,7 @@ chat/{id}                    by, name, text, at
 - History: admins see everyone's, others see their own, as today. It is one list for all projects, opened from Home or a project. Entries cannot be edited or deleted, and they stay after a project is deleted.
 - Any manager can add or rename contractors, because the list is shared **[call]**.
 
-**First sign-in:** an admin adds the person's name, email and role. The person chooses "Create your password", then confirms their email from the link sent. The rules require a confirmed email **and** an active `members` entry, so creating an account alone gives access to nothing.
+**Accounts:** the admin types each person's name, email, password and role in People, and passes the email and password on. The email does not have to be real, and nothing needs confirming (owner's decision, 2026-12-15). Anyone can register an account with any email, so each `members` entry holds the ID of the one account the admin created, and the rules require that exact account **and** an active entry. A forgotten password is replaced by the admin. "Forgot password" by email works only for real addresses.
 
 **First admin:** added by hand in the Firebase console during setup.
 
@@ -188,12 +188,12 @@ A one-time script reads the lists built into the old page and writes a file in t
 **Going live:**
 1. The owner approves the test site.
 2. Create the company Firebase project and switch the settings.
-3. Load the reviewed data with Restore. Everyone sets a password again.
+3. Load the reviewed data with Restore. The admin gives everyone a new password in People, because accounts do not move between Firebase projects.
 4. Open a pull request to the original repo. Khaled merges it and sets Pages to publish from GitHub Actions.
 
 ## 13. Checks
 
-- **Rules:** automated tests against the Firebase emulator for every cell in the section 8 table, plus unconfirmed email, switched-off member, and no `members` entry.
+- **Rules:** automated tests against the Firebase emulator for every cell in the section 8 table, plus someone else registering a known email, switched-off member, and no `members` entry.
 - **Logic:** tests for weighted progress, category done only when all steps are done, late, due soon, postponed, calendar file, and backup then restore giving the same data.
 - **Import:** totals in section 11.
 - **By hand:** phone, tablet and computer widths against the mockup in light and dark; a real Android phone and iPhone; offline edit, close, reopen, reconnect; two people editing at once.

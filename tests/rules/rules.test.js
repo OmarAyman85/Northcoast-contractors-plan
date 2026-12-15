@@ -24,10 +24,18 @@ const onlyFor = (title, allowed, write) =>
 describe('who gets in at all', () => {
   const read = (db) => getDoc(doc(db, 'projects/p1'))
   test('signed out is refused', () => assertFails(read(env.unauthenticatedContext().firestore())))
-  test('unconfirmed email is refused', () => assertFails(read(dbFor(env, people.admin, { email_verified: false }))))
+  test('someone else who registers a known email is refused, even for the entry itself', async () => {
+    const impostor = dbFor(env, people.admin, { uid: 'someone-else' })
+    await assertFails(read(impostor))
+    await assertFails(getDoc(doc(impostor, 'members', people.admin)))
+  })
+  test('an entry without an account ID lets nobody in', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'members/old@example.com'), { name: 'Old', role: 'admin', active: true }))
+    await assertFails(read(dbFor(env, 'old@example.com')))
+  })
   test('no member entry is refused', () => assertFails(read(as('stranger@example.com'))))
   test('switched off is refused', () => assertFails(read(as('off'))))
-  test('capitals in the email do not matter', () => assertSucceeds(read(as('Admin@Example.com'))))
+  test('capitals in the email do not matter', () => assertSucceeds(read(dbFor(env, 'Admin@Example.com', { uid: 'uid-' + people.admin }))))
   test.each(everyone)('%s can read every part of a project', async (who) => {
     const db = as(who)
     await assertSucceeds(getDocs(collection(db, 'projects')))

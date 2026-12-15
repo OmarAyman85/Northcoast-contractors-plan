@@ -4,7 +4,7 @@ Everything here is on the free Spark plan. No card is needed. Button names in th
 
 ## 1. Create the project
 1. Open https://console.firebase.google.com and sign in with the Google account that will own the project.
-2. Choose **Create a project** and name it, for example `northcoast-plan-test`. Turn Google Analytics off.
+2. Choose **Create a project** and name it, for example `scas-residential`. Turn Google Analytics off.
 
 ## 2. Create the database
 1. In the menu, open **Databases & Storage → Firestore** and choose **Create database**.
@@ -18,7 +18,7 @@ Everything here is on the free Spark plan. No card is needed. Button names in th
 
 ## 4. Get the web app settings
 1. Open **Project settings** (the gear). Under **Your apps**, choose the web icon `</>`.
-2. Name it `Northcoast Plan`. Leave Firebase Hosting off.
+2. Name it `SCAS Residential`. Leave Firebase Hosting off.
 3. Copy `apiKey`, `authDomain`, `projectId` and `appId` into a file named `.env` in this folder:
 
 ```
@@ -41,14 +41,18 @@ npx firebase deploy --only firestore --project PROJECT_ID
 ```
 
 ## 6. Add the first admin
-In **Firestore → Data**, choose **Start collection**:
+1. In **Authentication → Users**, choose **Add user**. Enter the admin's email and a password. Use a real email for this one, so **Forgot password** works if you ever need it.
+2. Copy the **User UID** shown in the list.
+3. In **Firestore → Data**, choose **Start collection**:
+   - Collection ID: `members`
+   - Document ID: the same email, all in lowercase
+   - Fields:
+     - `uid` (string): the User UID you copied
+     - `name` (string): the name to show
+     - `role` (string): `admin`
+     - `active` (boolean): `true`
 
-- Collection ID: `members`
-- Document ID: the admin's email, all in lowercase
-- Fields:
-  - `name` (string): the name to show
-  - `role` (string): `admin`
-  - `active` (boolean): `true`
+The `uid` matters. Anyone can register an account with any email, so the app lets in only the exact account named here.
 
 ## 7. Publish
 In the GitHub repo:
@@ -58,7 +62,10 @@ In the GitHub repo:
 3. Push `react-app`. The **Actions** tab shows the progress.
 
 ## 8. Sign in and load the data
-1. Open the app and choose **First time? Create your password**. Use the same email.
-2. Open the link in the confirmation email (check spam), go back to the app and choose **I've confirmed**.
-3. Open **⋯ → Restore backup** and choose `import-data/start.backup.json`. Almond should show 20% and Sea Front 0%.
-4. Add everyone else in **⋯ → People**.
+1. Open the app and sign in with that email and password.
+2. Open **⋯ → Restore backup** and choose `import-data/start.backup.json`. Almond should show 20% and Sea Front 0%.
+3. Add everyone else in **⋯ → People**: type an email and a password for each person and give it to them. Their email does not have to be a real one.
+
+Someone forgot their password? Delete their account in **Authentication → Users**, then choose **New password** next to their name in **⋯ → People**.
+
+Leave sign-up turned on in Firebase. The People screen needs it, and an account alone gives no access.

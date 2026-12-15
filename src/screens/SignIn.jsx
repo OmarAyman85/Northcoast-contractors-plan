@@ -3,8 +3,6 @@ import { useSession } from '../data/contexts.js'
 
 const WHY = {
   'auth/network-request-failed': 'No connection. Try again when you are online.',
-  'auth/email-already-in-use': 'This email already has a password. Sign in instead.',
-  'auth/weak-password': 'Use at least 6 characters.',
   'auth/too-many-requests': 'Too many tries. Wait a few minutes.',
   'auth/invalid-email': 'Check the email address.',
   'auth/missing-email': 'Enter your email.',
@@ -12,9 +10,8 @@ const WHY = {
 for (const code of ['invalid-credential', 'wrong-password', 'user-not-found']) WHY['auth/' + code] = 'Email or password is not correct.'
 
 const FORMS = {
-  in: { hint: 'Sign in with your email and password.', password: 'Password', button: 'Sign in' },
-  new: { hint: 'Use the email your admin added for you.', password: 'New password', button: 'Create password' },
-  reset: { hint: 'We will email you a link to choose a new password.', button: 'Send reset link' },
+  in: { hint: 'Sign in with your email and password.', button: 'Sign in' },
+  reset: { hint: 'If your email is a real one, we send it a link to choose a new password. Otherwise, ask your admin for a new password.', button: 'Send reset link' },
 }
 
 export default function SignIn() {
@@ -42,7 +39,6 @@ export default function SignIn() {
     const password = fields.get('password')
     attempt(async () => {
       if (form === 'in') await session.signIn(email, password)
-      if (form === 'new') await session.create(email, password)
       if (form === 'reset') {
         await session.reset(email)
         setMessage('If this email has an account, a link is on its way.')
@@ -55,21 +51,9 @@ export default function SignIn() {
     setMessage('')
   }
 
-  const { hint, password, button } = FORMS[form]
+  const { hint, button } = FORMS[form]
   let body
-  if (session.state === 'unverified')
-    body = (
-      <div className="box">
-        <h2>Confirm your email</h2>
-        <p className="sub">We sent a link to {session.email}. Open it, then come back here. Check the spam folder too.</p>
-        <p className="err" role="alert">{error}</p>
-        {message && <p className="sub">{message}</p>}
-        <button className="big" type="button" disabled={busy} onClick={() => attempt(async () => (await session.refresh()) || setError('This email is not confirmed yet.'))}>I've confirmed</button>
-        <button className="ghost" type="button" disabled={busy} onClick={() => attempt(async () => { await session.resend(); setMessage('Sent again.') })}>Resend</button>
-        <button className="lk" type="button" onClick={session.signOut}>Sign out</button>
-      </div>
-    )
-  else if (session.state === 'noAccess')
+  if (session.state === 'noAccess')
     body = (
       <div className="box">
         <h2>No access yet</h2>
@@ -80,19 +64,18 @@ export default function SignIn() {
   else
     body = (
       <form className="box" onSubmit={submit}>
-        <h2>Northcoast Plan</h2>
+        <h2>SCAS Residential</h2>
         {session.notice && <p className="ban">{session.notice}</p>}
         <p className="sub">{hint}</p>
         <label className="fl"><span>Email</span><input className="fi" name="email" type="email" autoComplete="username" required /></label>
-        {password && (
-          <label className="fl"><span>{password}</span><input className="fi" name="password" type="password" required minLength={form === 'new' ? 6 : undefined} autoComplete={form === 'new' ? 'new-password' : 'current-password'} /></label>
+        {form === 'in' && (
+          <label className="fl"><span>Password</span><input className="fi" name="password" type="password" required autoComplete="current-password" /></label>
         )}
         <p className="err" role="alert">{error}</p>
         {message && <p className="sub">{message}</p>}
         <button className="big" type="submit" disabled={busy}>{button}</button>
         {form === 'in' ? (
           <div className="alt">
-            <button className="lk" type="button" onClick={go('new')}>First time? Create your password</button>
             <button className="lk" type="button" onClick={go('reset')}>Forgot password</button>
           </div>
         ) : (

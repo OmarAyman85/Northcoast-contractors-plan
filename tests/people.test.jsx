@@ -1,9 +1,12 @@
 import { screen, within } from '@testing-library/react'
-import { expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { createAccount } from '../src/data/accounts.js'
 import People from '../src/popups/People.jsx'
 import ProjectSettings from '../src/popups/ProjectSettings.jsx'
 import DeleteProject from '../src/popups/DeleteProject.jsx'
 import { makeData, show } from './helpers.jsx'
+
+vi.mock('../src/data/accounts.js', () => ({ createAccount: vi.fn() }))
 
 const members = [
   { id: 'me@example.com', name: 'Me', role: 'admin', active: true },
@@ -13,23 +16,51 @@ const members = [
 ]
 const data = (more) => makeData({ useMembers: () => members, ...more })
 
-async function fill(user, name, email, role) {
+const refuse = (code) => createAccount.mockRejectedValue(Object.assign(new Error(code), { code }))
+beforeEach(() => void createAccount.mockReset().mockResolvedValue('uid-9'))
+
+async function fill(user, name, email, role, password = 'secret1') {
   await user.type(screen.getByLabelText('Name'), name)
   await user.type(screen.getByLabelText('Email'), email)
+  if (password) await user.type(screen.getByLabelText('Password'), password)
   if (role) await user.selectOptions(screen.getByLabelText('Role'), role)
   await user.click(screen.getByRole('button', { name: '+ Add person' }))
 }
-test('adds a person with a tidied email', async () => {
+test('creates the account first, then adds the person with its ID', async () => {
   const { user, data: d } = show(<People onClose={() => {}} />, data())
   await fill(user, 'Noor', ' Noor@Example.com ', 'manager')
-  expect(d.actions.addMember).toHaveBeenCalledWith({ id: 'noor@example.com', name: 'Noor', role: 'manager', active: true })
+  expect(createAccount).toHaveBeenCalledWith('noor@example.com', 'secret1')
+  expect(d.actions.addMember).toHaveBeenCalledWith({ id: 'noor@example.com', uid: 'uid-9', name: 'Noor', role: 'manager', active: true })
   expect(screen.getByLabelText('Email')).toHaveValue('')
+  expect(screen.getByText(/Give Noor this email and password: noor@example.com · secret1/)).toBeVisible()
 })
-test.each([['a wrong email', 'noor', /Check the email/], ['an email with a slash', 'a/b@example.com', /Check the email/], ['a known email', 'MIA@example.com', /already/]])('refuses %s', async (_, email, text) => {
+test.each([
+  ['a wrong email', 'noor', 'secret1', /Check the email/], ['an email with a slash', 'a/b@example.com', 'secret1', /Check the email/],
+  ['a known email', 'MIA@example.com', 'secret1', /already/], ['a short password', 'n@example.com', '12345', /at least 6/],
+])('refuses %s', async (_, email, password, text) => {
   const { user, data: d } = show(<People onClose={() => {}} />, data())
-  await fill(user, 'Noor', email)
+  await fill(user, 'Noor', email, null, password)
+  expect(createAccount).not.toHaveBeenCalled()
   expect(d.actions.addMember).not.toHaveBeenCalled()
   expect(screen.getByRole('alert')).toHaveTextContent(text)
+})
+test.each([['auth/email-already-in-use', /Delete it in Firebase/], ['auth/network-request-failed', /No connection/]])('%s adds nobody and keeps the form', async (code, text) => {
+  refuse(code)
+  const { user, data: d } = show(<People onClose={() => {}} />, data())
+  await fill(user, 'Noor', 'noor@example.com')
+  expect(d.actions.addMember).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert')).toHaveTextContent(text)
+  expect(screen.getByLabelText('Email')).toHaveValue('noor@example.com')
+})
+test('a new password links the person to their new account', async () => {
+  const { user, data: d } = show(<People onClose={() => {}} />, data())
+  await user.click(within(screen.getByRole('group', { name: 'Sam' })).getByRole('button', { name: 'New password' }))
+  const popup = within(screen.getByRole('dialog', { name: 'New password' }))
+  expect(popup.getByText(/delete sam@example.com/)).toBeVisible()
+  await user.type(popup.getByLabelText('New password for Sam'), 'secret2')
+  await user.click(popup.getByRole('button', { name: 'Save new password' }))
+  expect(createAccount).toHaveBeenCalledWith('sam@example.com', 'secret2')
+  expect(d.actions.updateMember).toHaveBeenCalledWith(members[3], { uid: 'uid-9' })
 })
 test('changes a role and switches a person off, but never yourself', async () => {
   const { user, data: d } = show(<People onClose={() => {}} />, data())

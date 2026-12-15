@@ -5,7 +5,7 @@ import SignIn from '../src/screens/SignIn.jsx'
 import { SessionContext } from '../src/data/contexts.js'
 
 const show = (session) => {
-  const api = { signIn: vi.fn(), create: vi.fn(), reset: vi.fn(), resend: vi.fn(), refresh: vi.fn(), signOut: vi.fn() }
+  const api = { signIn: vi.fn(), reset: vi.fn(), signOut: vi.fn() }
   Object.assign(api, session)
   render(<SessionContext value={api}><SignIn /></SessionContext>)
   return { api, user: userEvent.setup() }
@@ -29,29 +29,18 @@ test.each([
   await user.click(screen.getByRole('button', { name: 'Sign in' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(text)
 })
-test('a new person creates their password', async () => {
-  const { api, user } = show({ state: 'signedOut' })
-  await user.click(screen.getByRole('button', { name: 'First time? Create your password' }))
-  await user.type(screen.getByLabelText('Email'), 'ann@example.com')
-  await user.type(screen.getByLabelText('New password'), 'secret1')
-  await user.click(screen.getByRole('button', { name: 'Create password' }))
-  expect(api.create).toHaveBeenCalledWith('ann@example.com', 'secret1')
+test('nobody can create their own account', () => {
+  show({ state: 'signedOut' })
+  expect(screen.queryByText(/First time|Create/)).toBeNull()
 })
 test('a forgotten password sends a link', async () => {
   const { api, user } = show({ state: 'signedOut' })
   await user.click(screen.getByRole('button', { name: 'Forgot password' }))
+  expect(screen.getByText(/ask your admin for a new password/)).toBeVisible()
   await user.type(screen.getByLabelText('Email'), 'ann@example.com')
   await user.click(screen.getByRole('button', { name: 'Send reset link' }))
   expect(api.reset).toHaveBeenCalledWith('ann@example.com')
   expect(await screen.findByText(/link is on its way/)).toBeVisible()
-})
-test('an unconfirmed person can resend or continue', async () => {
-  const { api, user } = show({ state: 'unverified', email: 'ann@example.com', refresh: vi.fn().mockResolvedValue(false) })
-  expect(screen.getByRole('heading', { name: 'Confirm your email' })).toBeVisible()
-  await user.click(screen.getByRole('button', { name: 'Resend' }))
-  expect(api.resend).toHaveBeenCalled()
-  await user.click(screen.getByRole('button', { name: "I've confirmed" }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('not confirmed yet')
 })
 test('a person nobody added is told what to do', () => {
   show({ state: 'noAccess', email: 'ann@example.com' })

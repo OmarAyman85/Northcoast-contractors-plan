@@ -26,7 +26,7 @@ const admin = () => dbFor(env, people.admin)
 const sorted = (backup) => [...backup.docs].sort((a, b) => (a.path < b.path ? -1 : 1))
 const emptied = async () => {
   await env.clearFirestore()
-  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'members', people.admin), { name: 'Admin', role: 'admin', active: true }))
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'members', people.admin), { uid: 'uid-' + people.admin, name: 'Admin', role: 'admin', active: true }))
 }
 
 test('restoring into an empty database gives everything back, with original authors and times', async () => {

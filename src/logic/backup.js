@@ -17,7 +17,7 @@ const words = { by: text, name: text, text, at: time }
 
 // what the screens rely on; a document without these could stop the app for everyone
 const FIELDS = {
-  members: { name: text, role: (x) => ['admin', 'manager', 'supervisor'].includes(x), active: flag },
+  members: { uid: text, name: text, role: (x) => ['admin', 'manager', 'supervisor'].includes(x), active: flag },
   contractors: { name: text },
   projects: { name: text, description: text, unitWord: text, managers: texts, supervisors: texts, planWidth: positive, planHeight: positive },
   images: { data: text },
@@ -70,7 +70,7 @@ export function checkBackup(content) {
   } catch {
     return refuse('This file is not a backup, or it is damaged.')
   }
-  if (!isObject(backup) || backup.version !== VERSION || !Array.isArray(backup.docs)) return refuse('This is not a Northcoast Plan backup file.')
+  if (!isObject(backup) || backup.version !== VERSION || !Array.isArray(backup.docs)) return refuse('This is not a SCAS Residential backup file.')
   if (!backup.docs.length) return refuse('This backup is empty.')
   const bad = backup.docs.find((d) => !good(d))
   if (bad !== undefined) return refuse(`This backup has a damaged item (${bad?.path ?? 'without a name'}), so nothing was restored.`)

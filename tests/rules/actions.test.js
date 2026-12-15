@@ -154,7 +154,7 @@ test('a role change sent late does not switch a removed person back on', async (
   await s.settle()
   s.actions.updateMember(seen, { role: 'supervisor' }) // from a phone that still shows them as active
   await s.settle()
-  expect((await getDoc(doc(s.db, 'members', seen.id))).data()).toEqual({ name: 'Other', role: 'supervisor', active: false })
+  expect((await getDoc(doc(s.db, 'members', seen.id))).data()).toEqual({ uid: 'uid-' + people.otherManager, name: 'Other', role: 'supervisor', active: false })
 })
 test('clearing a deadline starts the postponed count again', async () => {
   const s = await open()

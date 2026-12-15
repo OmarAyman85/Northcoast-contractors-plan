@@ -1,6 +1,6 @@
-# Northcoast Plan
+# SCAS Residential
 
-Contractors and progress tracker for SCAS Residential. React, Bootstrap and Firebase.
+Contractors and progress tracker. React, Bootstrap and Firebase.
 
 - `npm run dev` starts the app
 - `npm run dev:local` starts it with a local test database and the test people in `scripts/dev-people.json`

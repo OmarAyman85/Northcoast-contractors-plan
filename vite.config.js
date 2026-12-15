@@ -11,7 +11,7 @@ export default defineConfig({
       registerType: 'prompt',
       workbox: { globPatterns: ['**/*.{js,css,html,png,woff2}'], cleanupOutdatedCaches: true },
       manifest: {
-        name: 'Northcoast Plan', short_name: 'Northcoast', display: 'standalone', background_color: '#eef2f5', theme_color: '#1d5f8e',
+        name: 'SCAS Residential', short_name: 'SCAS', display: 'standalone', background_color: '#eef2f5', theme_color: '#1d5f8e',
         icons: [192, 512].map((s) => ({ src: `icon-${s}.png`, sizes: `${s}x${s}`, type: 'image/png' })),
       },
     }),

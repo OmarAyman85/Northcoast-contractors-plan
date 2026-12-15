@@ -3,7 +3,7 @@ import { connectAuthEmulator, getAuth } from 'firebase/auth'
 import { connectFirestoreEmulator, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore'
 
 const env = import.meta.env
-const local = env.VITE_EMULATOR === '1'
+export const local = env.VITE_EMULATOR === '1'
 
 // These settings are public by design. firestore.rules protects the data.
 export const app = initializeApp(

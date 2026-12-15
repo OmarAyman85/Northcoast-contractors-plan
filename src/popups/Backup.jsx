@@ -11,7 +11,7 @@ export default function Backup({ onClose }) {
     setState('busy')
     try {
       const backup = await exportAll(db)
-      download(`northcoast-${todayIso()}.backup.json`, 'application/json', JSON.stringify(backup))
+      download(`scas-residential-${todayIso()}.backup.json`, 'application/json', JSON.stringify(backup))
       setState(`Saved ${backup.docs.length} items to your downloads.`)
     } catch {
       setState('failed')
