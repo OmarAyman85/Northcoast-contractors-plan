@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, test, vi } from 'vitest'
+import { todayIso } from '../src/logic/dates.js'
 import Unit from '../src/popups/Unit.jsx'
 import { makeData, show } from './helpers.jsx'
 
@@ -47,6 +48,55 @@ test('each step shows its own contractor and deadline', async () => {
   expect(popup.getByRole('group', { name: 'First fix' })).toHaveTextContent('Ann Lee')
   expect(popup.getByRole('group', { name: 'Final ceiling' })).toHaveTextContent('Bob Roy')
   expect(popup.getByRole('group', { name: 'Final walls' })).toHaveTextContent(/Late \d+ days/)
+})
+
+describe('countdown', () => {
+  const day = (n) => {
+    const d = new Date()
+    d.setDate(d.getDate() + n)
+    return todayIso(d)
+  }
+  const withDates = (index, dates, more) => {
+    const data = makeData(more)
+    Object.assign(data.works.p[index], { done: false, ...dates })
+    return show(ui, data)
+  }
+  const row = (name) => screen.getByRole('button', { name: new RegExp('^' + name) })
+  test.each([
+    [12, '12 days left', 'tag'], [4, '4 days left', 'tag'], [3, 'Due in 3 days', 'tag amb'], [0, 'Due today', 'tag amb'], [-2, 'Late 2 days', 'tag bad'],
+  ])('a work with both dates, %i days before its deadline', async (n, text, style) => {
+    const { user } = withDates(0, { start: day(-9), deadline: day(n) })
+    expect(within(row('Block works')).getByText(text)).toHaveClass(style, { exact: true })
+    await openWork(user, 'Block works')
+    expect(within(screen.getByRole('dialog', { name: 'Block works' })).getByText(text)).toBeVisible()
+  })
+  test('only a deadline shows nothing until 3 days before', () => {
+    withDates(0, { deadline: day(12) })
+    expect(screen.queryByText(/days left/)).toBeNull()
+  })
+  test('a finished work shows nothing', () => {
+    withDates(0, { start: day(-9), deadline: day(12), done: true })
+    expect(screen.queryByText(/days left/)).toBeNull()
+  })
+  test('a step shows its own, also to someone who only reads dates', async () => {
+    const { user } = withDates(3, { start: day(-9), deadline: day(12) }, { role: 'supervisor' })
+    expect(row('Plastering')).toHaveTextContent('12 days left')
+    await openWork(user, 'Plastering')
+    expect(screen.getByRole('group', { name: 'Final walls' })).toHaveTextContent('12 days left')
+  })
+})
+
+test('a work postponed three times is shown as a problem', async () => {
+  const data = makeData()
+  data.works.p[3].postponed = 2
+  const { user, rerender } = show(ui, data)
+  expect(screen.queryByText(/Problem/)).toBeNull()
+  data.works.p[3] = { ...data.works.p[3], postponed: 3 }
+  rerender(ui, { ...data })
+  expect(screen.getByText('Problem:').parentElement).toHaveTextContent('Problem: 1 work postponed 3 times or more.')
+  expect(screen.getByRole('button', { name: /^Plastering/ })).toHaveTextContent('Problem · postponed 3×')
+  await openWork(user, 'Plastering')
+  expect(screen.getByRole('group', { name: 'Final walls' })).toHaveTextContent('Problem · postponed 3×')
 })
 
 describe('roles', () => {

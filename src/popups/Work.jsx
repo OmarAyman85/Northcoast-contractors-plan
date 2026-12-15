@@ -58,7 +58,7 @@ function Step({ projectId, work }) {
           <span className="sm">
             {can.may('seeContractors') && <span className={names ? '' : 'w'} dir="auto">{names || 'Not assigned yet'}</span>}
             {work.note && <span className="tag">{work.note}</span>}
-            <DueTag left={!work.done && work.deadline ? daysLeft(work.deadline, todayIso()) : null} />
+            <DueTag left={!work.done && work.deadline ? daysLeft(work.deadline, todayIso()) : null} always={Boolean(work.start)} />
             <PostponedTag times={work.postponed} />
           </span>
         </button>
@@ -81,7 +81,7 @@ export default function Work({ projectId, unit, row, comments, blocked, onClose 
       <div className="form">
         {blocked && left.length > 0 && <p className="ban" role="status">Finish all steps first. Left: {left.join(', ')}</p>}
         {['works', 'assign', 'dates', 'weights'].some(may) && <p className="hint">Changes save by themselves.</p>}
-        <h3 className="sec">{row.hasSteps ? 'Steps' : may('seeContractors') ? 'Contractor and dates' : 'Dates'}</h3>
+        <h3 className="sec">{row.hasSteps ? 'Steps' : may('seeContractors') ? 'Contractor and dates' : 'Dates'} {!row.hasSteps && <DueTag left={row.daysLeft} always={row.counted} />}</h3>
         {row.hasSteps ? row.steps.map((s) => <Step key={s.id} projectId={projectId} work={s} />) : <Fields projectId={projectId} work={row.steps[0]} />}
         {may('works') && (
           <div className="steps">

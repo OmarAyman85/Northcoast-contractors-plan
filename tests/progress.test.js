@@ -63,6 +63,17 @@ test('counts late, due soon and problem steps', () => {
   expect(r[0]).toMatchObject({ late: true, soon: true, daysLeft: -5, postponed: 3 })
 })
 
+test.each([
+  ['start and deadline', [['2026-12-01', '2026-12-27']], 12, true],
+  ['only a deadline', [[null, '2026-12-27']], 12, false],
+  ['only a start', [['2026-12-01', null]], null, false],
+  ['a nearer step without a start', [['2026-12-01', '2026-12-27'], [null, '2026-12-20']], 5, true],
+  ['a finished step with both dates', [['2026-12-01', '2026-12-16', true], [null, '2026-12-27']], 12, false],
+])('countdown of a work with %s', (_, steps, daysLeft, counted) => {
+  const list = steps.map(([start, deadline, done = false], i) => work('plas', 's' + i, done, { start, deadline }))
+  expect(rows(list)[0]).toMatchObject({ daysLeft, counted })
+})
+
 test.each([[0, 0], [0.004, 0], [0.12, 12], [0.9974, 99], [0.99999, 99], [1, 100]])('%s is shown as %s%%: 100 only when everything is done', (share, shown) => {
   expect(percentOf(share)).toBe(shown)
 })

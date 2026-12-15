@@ -24,6 +24,7 @@ export function buildRows(works, trades, unitId, today) {
         late: due.includes('late'),
         soon: due.includes('soon'),
         daysLeft: open.length ? Math.min(...open) : null,
+        counted: steps.some((s) => !s.done && s.start && s.deadline),
         postponed: Math.max(...steps.map((s) => s.postponed)),
       }
     })

@@ -2,8 +2,10 @@ import { PROBLEM } from '../logic/progress.js'
 
 export const days = (n) => `${n} day${n === 1 ? '' : 's'}`
 
-export function DueTag({ left }) {
-  if (left === null || left > 3) return null
+/** `always`: count down from far away too, not only in the last 3 days. */
+export function DueTag({ left, always }) {
+  if (left === null || (left > 3 && !always)) return null
+  if (left > 3) return <span className="tag">{days(left)} left</span>
   return left < 0 ? <span className="tag bad">Late {days(-left)}</span> : <span className="tag amb">{left ? `Due in ${days(left)}` : 'Due today'}</span>
 }
 export function PostponedTag({ times }) {

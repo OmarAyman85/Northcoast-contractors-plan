@@ -67,7 +67,7 @@ export default function Unit({ projectId, unitId, onClose }) {
                         </span>
                       )}
                       {!r.hasSteps && r.steps[0].note && <span className="tag">{r.steps[0].note}</span>}
-                      <DueTag left={r.daysLeft} />
+                      <DueTag left={r.daysLeft} always={r.counted} />
                       <PostponedTag times={r.postponed} />
                       {r.hasSteps && <span className="tag nt">{r.steps.filter((s) => s.done).length}/{r.steps.length} steps</span>}
                       {on(r.tradeId).length > 0 && <span className="tag nt">{on(r.tradeId).length} comment{on(r.tradeId).length > 1 && 's'}</span>}

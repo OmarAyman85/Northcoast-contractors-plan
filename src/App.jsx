@@ -1,9 +1,10 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { DataProvider } from './data/DataProvider.jsx'
 import { SessionProvider } from './data/session.jsx'
 import { useData, useSession } from './data/contexts.js'
 import { POPUPS } from './popups/index.js'
 import { OpenContext } from './popups/open.js'
+import { todayIso } from './logic/dates.js'
 import ConfirmButton from './ui/ConfirmButton.jsx'
 import Crash from './ui/Crash.jsx'
 import Home from './screens/Home.jsx'
@@ -18,6 +19,11 @@ export function Main() {
   const { projects } = useData()
   const { projectId, tab } = useRoute()
   const [popup, setPopup] = useState(null)
+  const [, setDay] = useState(todayIso)
+  useEffect(() => { // a new day draws the screen again, so days left stay right
+    const timer = setInterval(() => setDay(todayIso()), 60_000)
+    return () => clearInterval(timer)
+  }, [])
   const open = useCallback((name, props) => setPopup(name ? { name, props } : null), [])
   // someone else may delete the project while its popup is open; the delete popup itself must stay to report
   const gone = popup?.props?.projectId && popup.name !== 'deleteProject' && !projects.some((p) => p.id === popup.props.projectId)
