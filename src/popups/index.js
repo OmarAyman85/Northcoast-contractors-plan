@@ -1,3 +1,4 @@
+import Access from './Access.jsx'
 import Backup from './Backup.jsx'
 import Chat from './Chat.jsx'
 import DeleteProject from './DeleteProject.jsx'
@@ -10,6 +11,6 @@ import Restore from './Restore.jsx'
 import Weights from './Weights.jsx'
 
 export const POPUPS = {
-  backup: Backup, chat: Chat, deleteProject: DeleteProject, history: History, menu: Menu, newProject: ProjectEditor, people: People,
+  access: Access, backup: Backup, chat: Chat, deleteProject: DeleteProject, history: History, menu: Menu, newProject: ProjectEditor, people: People,
   projectSettings: ProjectSettings, restore: Restore, weights: Weights,
 }

@@ -4,7 +4,6 @@ import { useData } from '../data/contexts.js'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
 import Popup from '../ui/Popup.jsx'
 
-const ROLES = ['admin', 'manager', 'supervisor']
 const EMAIL = /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/ // no slash: the email is the document's name
 const WHY = {
   'auth/email-already-in-use': 'This email already has an account. Delete it in Firebase (Authentication → Users), then try again.',
@@ -13,7 +12,6 @@ const WHY = {
   'auth/weak-password': 'Use a stronger password.',
   'auth/invalid-email': 'Check the email address.',
 }
-const Roles = () => ROLES.map((r) => <option key={r} value={r}>{r[0].toUpperCase() + r.slice(1)}</option>)
 const PasswordField = ({ label }) => (
   <label className="fl"><span>{label}</span><input className="fi" name="password" type="text" autoCapitalize="none" autoComplete="off" spellCheck="false" /></label>
 )
@@ -62,7 +60,9 @@ function NewPassword({ person, onClose, onDone }) {
 }
 
 export default function People({ onClose }) {
-  const { member, actions, useMembers } = useData()
+  const { member, roles, actions, useMembers } = useData()
+  const nameOf = (id) => roles.find((r) => r.id === id)?.name
+  const options = roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)
   const list = useMembers()
   const { error, setError, busy, create } = useAccount()
   const [ready, setReady] = useState(null) // {name, id, password}: to pass on to the person
@@ -93,11 +93,11 @@ export default function People({ onClose }) {
         return (
           <div className={'lgi urow' + (m.active ? '' : ' off')} role="group" aria-label={m.name} key={m.id}>
             <div className="who"><b dir="auto">{m.name}</b><small>{m.id}{!m.active && ' · switched off'}{self && ' · you'}</small></div>
-            <select aria-label={'Role of ' + m.name} value={change?.id === m.id ? change.role : m.role} disabled={self}
-              onChange={(e) => setChange(e.target.value === m.role ? null : { id: m.id, role: e.target.value })}><Roles /></select>
+            <select aria-label={'Role of ' + m.name} value={change?.id === m.id ? change.role : nameOf(m.role) ? m.role : ''} disabled={self}
+              onChange={(e) => setChange(e.target.value === m.role ? null : { id: m.id, role: e.target.value })}>{!nameOf(m.role) && <option value="" disabled>No role</option>}{options}</select>
             {change?.id === m.id && (
               <>
-                <button className="send" type="button" onClick={() => { actions.updateMember(m, { role: change.role }); setChange(null) }}>Make {m.name} {change.role}</button>
+                <button className="send" type="button" onClick={() => { actions.updateMember(m, { role: change.role }); setChange(null) }}>Make {m.name} {nameOf(change.role)}</button>
                 <button className="lk" type="button" onClick={() => setChange(null)}>Cancel</button>
               </>
             )}
@@ -115,7 +115,7 @@ export default function People({ onClose }) {
         <label className="fl"><span>Name</span><input className="fi" name="name" dir="auto" maxLength={60} /></label>
         <label className="fl"><span>Email</span><input className="fi" name="email" type="text" inputMode="email" autoCapitalize="none" autoComplete="off" /></label>
         <PasswordField label="Password" />
-        <label className="fl"><span>Role</span><select className="fi" name="role" defaultValue="supervisor"><Roles /></select></label>
+        <label className="fl"><span>Role</span><select className="fi" name="role" defaultValue={nameOf('supervisor') ? 'supervisor' : roles.at(-1).id}>{options}</select></label>
         <p className="err" role="alert">{error}</p>
         <button className="big" type="submit" disabled={busy}>+ Add person</button>
       </form>

@@ -40,6 +40,7 @@ export default function Menu({ section, projectId, onClose }) {
       {section === 'app' && (
         <>
           {can.admin && item('People', 'people', 'mi phone')}
+          {can.admin && item('Roles and access', 'access')}
           {can.may('history') && item('History', 'history', can.admin ? 'mi phone' : 'mi')}
           {can.may('addProjects') && item('+ Add project', 'newProject')}
           {can.admin && item('Download backup', 'backup')}

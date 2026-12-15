@@ -65,10 +65,10 @@ test('a new password links the person to their new account', async () => {
 test('changes a role and switches a person off, but never yourself', async () => {
   const { user, data: d } = show(<People onClose={() => {}} />, data())
   const row = (name) => within(screen.getByRole('group', { name }))
-  await user.selectOptions(row('Mia').getByLabelText('Role of Mia'), 'supervisor')
+  await user.selectOptions(row('Mia').getByLabelText('Role of Mia'), 'Project manager')
   expect(d.actions.updateMember).not.toHaveBeenCalled()
-  await user.click(row('Mia').getByRole('button', { name: 'Make Mia supervisor' }))
-  expect(d.actions.updateMember).toHaveBeenCalledWith(members[1], { role: 'supervisor' })
+  await user.click(row('Mia').getByRole('button', { name: 'Make Mia Project manager' }))
+  expect(d.actions.updateMember).toHaveBeenCalledWith(members[1], { role: 'projectManager' })
   await user.click(row('Sam').getByRole('button', { name: 'Switch off' }))
   await user.click(row('Sam').getByRole('button', { name: 'Tap again to switch off' }))
   expect(d.actions.updateMember).toHaveBeenLastCalledWith(members[3], { active: false })
@@ -78,12 +78,30 @@ test('changes a role and switches a person off, but never yourself', async () =>
   expect(row('Me').queryByRole('button')).toBeNull()
 })
 
-test('an admin picks managers and supervisors from active people of that role', async () => {
-  const old = makeData().projects.map((p) => ({ ...p, managers: [], supervisors: [] }))
-  const { user, data: d } = show(<ProjectSettings projectId="p" onClose={() => {}} />, data({ projects: old }))
-  expect(screen.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Mia', 'Sam'])
-  await user.click(screen.getByRole('checkbox', { name: 'Sam' }))
-  expect(d.actions.saveProject).toHaveBeenCalledWith(d.projects[0], { supervisors: ['sam@example.com'] })
+test('the role menus list the admin’s roles, and a removed role shows as none', async () => {
+  const lost = { id: 'lost@example.com', name: 'Lia', role: 'gone', active: true }
+  show(<People onClose={() => {}} />, data({ useMembers: () => [...members, lost] }))
+  const options = (menu) => within(menu).getAllByRole('option').map((o) => o.textContent)
+  expect(options(screen.getByLabelText('Role'))).toEqual(['Admin', 'Project manager', 'Manager', 'Supervisor'])
+  expect(screen.getByLabelText('Role')).toHaveDisplayValue('Supervisor')
+  expect(screen.getByLabelText('Role of Lia')).toHaveDisplayValue('No role')
+  expect(options(screen.getByLabelText('Role of Mia'))).not.toContain('No role')
+})
+
+test('an admin picks who works on the project from everyone active', async () => {
+  const boss = { id: 'pia@example.com', name: 'Pia', role: 'projectManager', active: true }
+  const d = data({ useMembers: () => [...members, boss] })
+  d.projects[0].people = ['mia@example.com', 'old@example.com']
+  d.roles = d.roles.map((r) => (r.id === 'projectManager' ? { ...r, rules: { ...r.rules, allProjects: true } } : r))
+  const { user } = show(<ProjectSettings projectId="p" onClose={() => {}} />, d)
+  const list = within(screen.getByRole('group', { name: 'Who works on this project' }))
+  expect(list.getAllByRole('checkbox').map((c) => [c.getAttribute('aria-label'), c.checked, c.disabled])).toEqual([['Mia', true, false], ['Sam', false, false], ['Pia', true, true]])
+  expect(list.getByText('Project manager · sees every project')).toBeVisible()
+  expect(list.getByText('Supervisor')).toBeVisible()
+  await user.click(list.getByRole('checkbox', { name: 'Sam' }))
+  expect(d.actions.setPeople).toHaveBeenLastCalledWith(d.projects[0], ['mia@example.com', 'old@example.com', 'sam@example.com'])
+  await user.click(list.getByRole('checkbox', { name: 'Mia' }))
+  expect(d.actions.setPeople).toHaveBeenLastCalledWith(d.projects[0], ['old@example.com'])
 })
 test('a manager changes only name, description and unit word', async () => {
   const useMembers = vi.fn(() => [])

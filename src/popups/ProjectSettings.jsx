@@ -2,26 +2,27 @@ import { useData, useToast } from '../data/contexts.js'
 import { SavedInput } from '../ui/fields.jsx'
 import Popup from '../ui/Popup.jsx'
 
-function Access({ project }) {
-  const { actions, useMembers } = useData()
-  const members = useMembers() ?? []
-  return [['Managers: edit everything in this project', 'managers', 'manager'], ['Supervisors: tick works and comment', 'supervisors', 'supervisor']].map(([title, field, role]) => {
-    const people = members.filter((m) => m.active && m.role === role)
-    const chosen = project[field]
-    const toggle = (id) => actions.saveProject(project, { [field]: chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id] })
-    return (
-      <fieldset className="tl" key={field}>
-        <legend>{title}</legend>
-        {people.map((m) => (
+function ProjectPeople({ project }) {
+  const { roles, actions, useMembers } = useData()
+  const list = (useMembers() ?? []).filter((m) => m.active && m.role !== 'admin')
+  const chosen = project.people ?? []
+  const toggle = (id) => actions.setPeople(project, chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id])
+  return (
+    <fieldset className="tl">
+      <legend className="sec">Who works on this project</legend>
+      {list.map((m) => {
+        const role = roles.find((r) => r.id === m.role)
+        const everywhere = role?.rules.allProjects === true
+        return (
           <label className="prow pick" key={m.id}>
-            <input type="checkbox" aria-label={m.name} checked={chosen.includes(m.id)} onChange={() => toggle(m.id)} />
-            <span dir="auto">{m.name}</span><small>{m.id}</small>
+            <input type="checkbox" aria-label={m.name} checked={everywhere || chosen.includes(m.id)} disabled={everywhere} onChange={() => toggle(m.id)} />
+            <span dir="auto">{m.name}</span><small>{role?.name ?? 'No role'}{everywhere && ' · sees every project'}</small>
           </label>
-        ))}
-        {!people.length && <p className="empty">No one has the {role} role yet. Add them in People.</p>}
-      </fieldset>
-    )
-  })
+        )
+      })}
+      {!list.length && <p className="empty">Nobody to choose yet. Add them in People.</p>}
+    </fieldset>
+  )
 }
 
 export default function ProjectSettings({ projectId, onClose }) {
@@ -46,8 +47,7 @@ export default function ProjectSettings({ projectId, onClose }) {
         {field('Name', 'name', true)}
         {field('Description', 'description')}
         {field('What do you call one unit? (villa, building...)', 'unitWord', true)}
-        {can.admin && <h3 className="sec">Who works on this project</h3>}
-        {can.admin && <Access project={project} />}
+        {can.admin && <ProjectPeople project={project} />}
       </div>
     </Popup>
   )
