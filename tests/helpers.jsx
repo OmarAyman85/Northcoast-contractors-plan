@@ -46,6 +46,8 @@ export function makeData({ role = 'admin', rules, ...more } = {}) {
     useLog: () => [],
     useMembers: () => [],
     useImage: () => null,
+    useInvoices: () => [],
+    useGmails: () => ({}),
     ...more,
   }
   data.can = makeCan(member, roles, data.projects)

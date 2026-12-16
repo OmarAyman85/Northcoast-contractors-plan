@@ -12,7 +12,7 @@ const neverEdited = (path) => /(^|\/)(comments|log|chat)\//.test(path) // the ru
 /** Everything in the database, read from the server. Fails when there is no connection. */
 export async function exportAll(db) {
   const read = async (path) => (await getDocsFromServer(collection(db, path))).docs.map((d) => ({ path: d.ref.path, data: d.data({ serverTimestamps: 'estimate' }) }))
-  const top = (await Promise.all(['roles', 'members', 'contractors', 'projects', 'log', 'chat'].map(read))).flat()
+  const top = (await Promise.all(['roles', 'members', 'contractors', 'gmails', 'projects', 'log', 'chat'].map(read))).flat()
   const projects = top.filter((d) => collectionOf(d.path) === 'projects')
   const parts = await Promise.all(projects.flatMap((p) => PARTS.map((part) => read(`${p.path}/${part}`))))
   return encodeDocs([...top, ...parts.flat()])

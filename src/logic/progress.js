@@ -49,6 +49,9 @@ export function weightShares(trades) {
   return new Map(trades.map((t) => [t.id, total ? t.weight / total : 0]))
 }
 
+/** The electric first fix is inspected: its request is submitted, then approved. */
+export const hasIr = (tradeName, step) => /^\s*electric/i.test(tradeName ?? '') && /^\s*first fix\s*$/i.test(step)
+
 export const PROBLEM = 3 // postponed this many times
 
 export function unitFlags(rows, today) {

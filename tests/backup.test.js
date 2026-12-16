@@ -41,6 +41,11 @@ test.each([
   ['a unit without a place on the plan', 'projects/p/units/u', { label: '1', title: '1', building: '', mock: false, pm: [], sup: [], rect: {} }],
   ['a weight below 0', 'projects/p/trades/t', { name: 'T', weight: -1, order: 0 }],
   ['a deadline that is no date', 'projects/p/works/w', { ...work, deadline: 'soon' }],
+  ['an IR that is neither yes nor no', 'projects/p/works/w', { ...work, irSubmitted: 'yes' }],
+  ['an invoice with an unknown status', 'projects/p/invoices/i', { code: 'A', name: 'B', status: 'paid' }],
+  ['an invoice without a code', 'projects/p/invoices/i', { name: 'B', status: 'finished' }],
+  ['a calendar address that is no text', 'gmails/c', { kind: 'contractor', gmail: 5 }],
+  ['a calendar address of an unknown kind', 'gmails/c', { kind: 'x', gmail: 'a@b.co' }],
   ['a list inside a list', 'projects/p/works/w', { ...work, extra: [[1]] }],
   ['a field name the database keeps for itself', 'projects/p/works/w', { ...work, __x__: 1 }],
   ['a comment without a time', 'projects/p/comments/c', { unitId: 'u', tradeId: null, by: 'a', name: 'A', text: 'hi', at: null }],
@@ -64,5 +69,10 @@ test('a file from before roles gets one list of people per project', () => {
   ] }))
   expect(ok).toBe(true)
   expect(backup.docs[0].data).toEqual({ ...old, people: ['a@b.co', 's@b.co'] })
+})
+test('accepts IR ticks, invoices and calendar addresses', () => {
+  expect(one('projects/p/works/w', { ...work, irSubmitted: true, irApproved: false }).ok).toBe(true)
+  expect(one('projects/p/invoices/i', { code: 'A', name: 'B', status: 'submitted' }).ok).toBe(true)
+  expect(one('gmails/a@b.co', { kind: 'person', gmail: 'a@b.co' }).ok).toBe(true)
 })
 test('accepts a good work', () => expect(one('projects/p/works/w', work).ok).toBe(true))

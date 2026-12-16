@@ -207,6 +207,8 @@ function Loaded({ member, roles, children }) {
     useComments,
     useChat,
     useLog,
+    useInvoices,
+    useGmails,
     useMembers,
     useImage,
   }
@@ -221,6 +223,14 @@ const useComments = (projectId, unitId) =>
 const useChat = () => useLive(useAllowed('chat', 'chat'), () => query(collection(db, 'chat'), orderBy('at', 'desc'), limit(100)))?.toReversed()
 
 const useLog = () => useLive(useAllowed('history', 'log'), () => query(collection(db, 'log'), orderBy('at', 'desc'), limit(100)))
+
+/** undefined while loading, and for anyone who may not see them */
+const useInvoices = (projectId) =>
+  useLive(useData().can.may('seeInvoices', projectId) && 'invoices/' + projectId, () => collection(db, 'projects', projectId, 'invoices'))
+    ?.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }))
+
+/** {person or contractor id: address}, for admins */
+const useGmails = () => Object.fromEntries((useLive(useData().can.admin && 'gmails', () => collection(db, 'gmails')) ?? []).map((g) => [g.id, g.gmail]))
 
 const useMembers = () => useLive('members', () => collection(db, 'members'))?.sort(byName)
 

@@ -1,9 +1,10 @@
 import { Timestamp } from 'firebase/firestore'
 import { peopleOf } from './access.js'
+import { STATUSES } from './invoices.js'
 
 const VERSION = 1
 const MAX_BYTES = 1_040_000 // Firestore refuses a document over 1 MiB
-const PATH = /^(?:projects\/([^/]+)\/(images|units|trades|works|comments)|(roles|members|contractors|projects|log|chat))\/([^/]+)$/
+const PATH = /^(?:projects\/([^/]+)\/(images|units|trades|works|comments|invoices)|(roles|members|contractors|gmails|projects|log|chat))\/([^/]+)$/
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x)
 
 const text = (x) => typeof x === 'string'
@@ -11,6 +12,7 @@ const number = Number.isFinite
 const flag = (x) => typeof x === 'boolean'
 const time = (x) => isObject(x) && number(x.$ts)
 const texts = (x) => Array.isArray(x) && x.every(text)
+const optional = (check) => (x) => x === undefined || check(x)
 const positive = (x) => number(x) && x > 0
 const orNull = (check) => (x) => x === null || check(x)
 const day = orNull((x) => text(x) && /^\d{4}-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x)))
@@ -21,14 +23,16 @@ const FIELDS = {
   roles: { name: text, order: number, rules: (x) => isObject(x) && Object.values(x).every(flag) },
   members: { uid: text, name: text, role: text, active: flag },
   contractors: { name: text },
+  gmails: { kind: (x) => x === 'person' || x === 'contractor', gmail: text },
   projects: { name: text, description: text, unitWord: text, people: texts, planWidth: positive, planHeight: positive },
   images: { data: text },
   units: { label: text, title: text, building: text, mock: flag, pm: texts, sup: texts, rect: (r) => isObject(r) && [r.x, r.y, r.w, r.h].every(number) },
   trades: { name: text, order: number, weight: (x) => number(x) && x >= 0 },
   works: {
     unitId: text, tradeId: text, step: text, order: number, contractorIds: texts, done: flag, start: day, deadline: day,
-    postponed: (x) => number(x) && x >= 0, note: text,
+    postponed: (x) => number(x) && x >= 0, note: text, irSubmitted: optional(flag), irApproved: optional(flag),
   },
+  invoices: { code: text, name: text, status: (x) => STATUSES.some(([id]) => id === x) },
   comments: { ...words, unitId: text, tradeId: orNull(text) },
   log: { ...words, projectId: orNull(text) },
   chat: words,

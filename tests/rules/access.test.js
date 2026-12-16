@@ -16,6 +16,7 @@ const stamp = () => ({ updatedBy: me, updatedAt: serverTimestamp() })
 const words = () => ({ by: me, name: 'Manager', text: 'ok', at: serverTimestamp() })
 const blank = { unitId: 'u1', tradeId: 't1', step: '', order: 1, contractorIds: [], done: false, start: null, deadline: null, postponed: 0, note: '' }
 const change = (db, p, fields) => updateDoc(doc(db, `projects/${p}/works/w1`), { ...fields, ...stamp() })
+const invoice = { code: 'B-2', name: 'Paint', status: 'finished' }
 const project = { name: 'New', description: '', createdBy: me, people: [me] }
 
 // one real thing that each rule allows; `also`: the rule it needs
@@ -40,19 +41,24 @@ const ROWS = [
   ['details', 'rename the project', (db, p) => updateDoc(doc(db, 'projects', p), { name: 'Uno' })],
   ['details', 'change a photo', (db, p) => setDoc(doc(db, `projects/${p}/images/photo1`), { data: 'y' })],
   ['details', 'change the team', (db, p) => updateDoc(doc(db, `projects/${p}/units/u1`), { pm: ['Z'] })],
+  ['tick', 'mark the IR', (db, p) => change(db, p, { irSubmitted: true, irApproved: true })],
+  ['seeInvoices', 'list invoices', (db, p) => getDocs(collection(db, `projects/${p}/invoices`))],
+  ['invoices', 'add an invoice', (db, p) => setDoc(doc(db, `projects/${p}/invoices/i2`), { ...invoice, ...stamp() })],
+  ['invoices', 'change an invoice', (db, p) => updateDoc(doc(db, `projects/${p}/invoices/i1`), { status: 'approved', ...stamp() })],
+  ['invoices', 'remove an invoice', (db, p) => deleteDoc(doc(db, `projects/${p}/invoices/i1`))],
   ['addProjects', 'create a project', (db) => setDoc(doc(db, 'projects/p3'), project)],
   ['deleteProjects', 'delete someone’s comment', (db, p) => deleteDoc(doc(db, `projects/${p}/comments/m1`))],
   ['deleteProjects', 'delete the plan', (db, p) => deleteDoc(doc(db, `projects/${p}/images/plan`))],
   ['deleteProjects', 'delete the project', (db, p) => deleteDoc(doc(db, 'projects', p))],
 ].map(([key, what, act]) => ({ key, what, act, rule: RULES.find((r) => r.key === key) }))
-const only = ({ key, rule }, more) => ({ ...(rule.needs && { [rule.needs]: true }), [key]: true, ...more })
+const only = ({ key, rule }, more) => ({ ...Object.fromEntries((rule.needs ?? []).map((n) => [n, true])), [key]: true, ...more })
 const all = Object.fromEntries(RULES.map((r) => [r.key, true]))
 
 test('every rule is tried', () => expect(new Set(ROWS.map((r) => r.key))).toEqual(new Set(RULES.map((r) => r.key).filter((k) => k !== 'allProjects'))))
 
 describe.each(ROWS)('$key: $what', (row) => {
   // deleting a work is also part of deleting a project
-  const others = row.what === 'delete a work' ? { ...all, deleteProjects: false } : all
+  const others = ['delete a work', 'remove an invoice'].includes(row.what) ? { ...all, deleteProjects: false } : all
   test('on', async () => {
     await setRole(env, 'manager', only(row))
     await assertSucceeds(row.act(as('manager'), 'p1'))
@@ -71,12 +77,12 @@ describe.each(ROWS)('$key: $what', (row) => {
     await assertSucceeds(row.act(as('manager'), 'p2'))
   })
 })
-test.each(RULES.filter((r) => r.needs).map((r) => [r.key, r.needs]))('%s does nothing without %s', async (key, needs) => {
-  await setRole(env, 'manager', { ...all, works: false, [needs]: false })
+test.each(RULES.flatMap((r) => (r.needs ?? []).map((n) => [r.key, n])))('%s does nothing without %s', async (key, needs) => {
+  await setRole(env, 'manager', { ...all, works: false, ...(key === 'invoices' && { deleteProjects: false }), [needs]: false })
   for (const row of ROWS.filter((r) => r.key === key)) await assertFails(row.act(as('manager'), 'p1'))
 })
 
-const PARTS = ['images', 'units', 'trades', 'works', 'comments']
+const PARTS = ['images', 'units', 'trades', 'works', 'comments', 'invoices']
 test('only assigned projects can be read', async () => {
   await setRole(env, 'manager', { ...all, allProjects: false })
   const db = as('manager')
@@ -88,7 +94,7 @@ test('only assigned projects can be read', async () => {
   for (const part of PARTS) await assertFails(getDocs(collection(db, 'projects/p2', part)))
 })
 test('a role for every project reads them all', async () => {
-  await setRole(env, 'manager', { allProjects: true, seeComments: true })
+  await setRole(env, 'manager', { allProjects: true, seeComments: true, seeInvoices: true })
   const db = as('manager')
   expect((await assertSucceeds(getDocs(collection(db, 'projects')))).size).toBe(2)
   for (const part of PARTS) await assertSucceeds(getDocs(collection(db, 'projects/p2', part)))
@@ -96,6 +102,14 @@ test('a role for every project reads them all', async () => {
 describe('one rule cannot do another’s job', () => {
   test.each([
     ['tick', 'move the deadline', (db) => change(db, 'p1', { done: true, deadline: '2027-01-01' })],
+    ['tick', 'mark the IR and move the deadline', (db) => change(db, 'p1', { irSubmitted: true, deadline: '2027-01-01' })],
+    ['tick', 'write something else than yes or no in the IR', (db) => change(db, 'p1', { irSubmitted: 'maybe' })],
+    ['works', 'add a work with an approved IR', (db) => setDoc(doc(db, 'projects/p1/works/w2'), { ...blank, irApproved: true, ...stamp() })],
+    ['invoices', 'use an unknown status', (db) => updateDoc(doc(db, 'projects/p1/invoices/i1'), { status: 'paid', ...stamp() })],
+    ['invoices', 'leave the code empty', (db) => setDoc(doc(db, 'projects/p1/invoices/i2'), { ...invoice, code: '', ...stamp() })],
+    ['invoices', 'write a very long name', (db) => setDoc(doc(db, 'projects/p1/invoices/i2'), { ...invoice, name: 'x'.repeat(201), ...stamp() })],
+    ['invoices', 'store anything else', (db) => setDoc(doc(db, 'projects/p1/invoices/i2'), { ...invoice, amount: 5, ...stamp() })],
+    ['invoices', 'sign as someone else', (db) => updateDoc(doc(db, 'projects/p1/invoices/i1'), { status: 'approved', updatedBy: people.admin, updatedAt: serverTimestamp() })],
     ['works', 'tick', (db) => change(db, 'p1', { step: 'x', done: true })],
     ['works', 'add a finished work', (db) => setDoc(doc(db, 'projects/p1/works/w2'), { ...blank, done: true, ...stamp() })],
     ['works', 'add a work with a contractor', (db) => setDoc(doc(db, 'projects/p1/works/w2'), { ...blank, contractorIds: ['c1'], ...stamp() })],
@@ -154,4 +168,11 @@ test('someone switched off, or without a role, sees nothing even when listed on 
   await nothing(as('off'))
   await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'members', people.off), { active: true, role: null }))
   await nothing(as('off'))
+})
+test('only admins see or change calendar addresses', async () => {
+  await setRole(env, 'manager', all)
+  const tries = (db) => [() => getDoc(doc(db, 'gmails/c1')), () => getDocs(collection(db, 'gmails')), () => setDoc(doc(db, 'gmails/c2'), { kind: 'contractor', gmail: 'b@gmail.example' }), () => deleteDoc(doc(db, 'gmails/c1'))]
+  for (const t of tries(as('manager'))) await assertFails(t())
+  for (const t of tries(as('off'))) await assertFails(t())
+  for (const t of tries(as('admin'))) await assertSucceeds(t())
 })

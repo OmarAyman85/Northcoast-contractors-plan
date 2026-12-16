@@ -6,8 +6,9 @@ const can = (member, rules, projects = [{ id: 'p', people: ['me'] }, { id: 'q', 
   makeCan({ id: 'me', ...member }, rules ? [{ id: 'r', rules }] : [], projects)
 
 test('starting values', () => {
-  expect(RULES).toHaveLength(15)
+  expect(RULES).toHaveLength(17)
   expect(STARTING_ROLES.map((r) => r.name)).toEqual(['Admin', 'Project manager', 'Manager', 'Supervisor'])
+  for (const r of STARTING_ROLES) expect(r.rules).not.toHaveProperty('seeInvoices') // private until the admin decides
   expect(Object.keys(role('supervisor').rules).sort()).toEqual(['chat', 'comment', 'seeComments', 'seeContractors', 'tick'])
   expect(Object.keys(role('manager').rules).sort()).toEqual(
     ['assign', 'chat', 'comment', 'contractorList', 'dates', 'details', 'seeComments', 'seeContractors', 'tick', 'weights', 'works'])
@@ -46,4 +47,10 @@ test('only lost sight counts as lost', () => {
   expect(lostAccess({ rules: ['seeComments', 'chat'], projects: ['p', 'q'] }, { rules: ['chat', 'history'], projects: ['q'] }))
     .toEqual({ rules: ['seeComments'], projects: ['p'] })
   expect(lostAccess({ rules: ['tick'], projects: [] }, { rules: [], projects: [] })).toEqual({ rules: [], projects: [] })
+})
+test('deleting projects needs sight of everything that goes with them', () => {
+  expect(setRule({}, 'deleteProjects', true)).toEqual({ deleteProjects: true, seeComments: true, seeInvoices: true })
+  expect(setRule({ deleteProjects: true, seeComments: true, seeInvoices: true, invoices: true }, 'seeInvoices', false))
+    .toEqual({ deleteProjects: false, seeComments: true, seeInvoices: false, invoices: false })
+  expect(can({ role: 'r' }, { deleteProjects: true, seeComments: true }).may('deleteProjects', 'p')).toBe(false)
 })

@@ -2,6 +2,7 @@ import {
   arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocsFromServer, increment, runTransaction, serverTimestamp, setDoc, writeBatch,
 } from 'firebase/firestore'
 import { RULES } from '../logic/access.js'
+import { STATUSES } from '../logic/invoices.js'
 import { whileOnline } from './online.js'
 
 /** Only a later date counts as postponed; clearing the date starts the count again. */
@@ -10,7 +11,8 @@ export const deadlineChange = (work, deadline) => ({
   postponed: deadline ? work.postponed + (work.deadline && deadline > work.deadline ? 1 : 0) : 0,
 })
 
-export const PARTS = ['images', 'units', 'trades', 'works', 'comments']
+export const PARTS = ['images', 'units', 'trades', 'works', 'comments', 'invoices']
+export const EMAIL = /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/ // no slash: the email is the document's name
 const CHUNK = 450 // Firestore allows 500 writes in one batch; one of ours is the history entry
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
 const chunks = (list) => Array.from({ length: Math.ceil(list.length / CHUNK) }, (_, i) => list.slice(i * CHUNK, (i + 1) * CHUNK))
@@ -18,6 +20,13 @@ const named = (text) => {
   const name = text.trim()
   if (!name) throw new Error('Type a name first')
   return name
+}
+
+const checkInvoice = ({ code, name }, others) => {
+  const fields = { code: code.trim(), name: name.trim() }
+  if (!fields.code || !fields.name) throw new Error('Enter a code and a name')
+  if (others.some((i) => same(i.code, fields.code))) throw new Error('This code is already used')
+  return fields
 }
 
 /**
@@ -66,6 +75,13 @@ export function makeActions({ db, member, data, onCommit }) {
 
   return {
     setDone: (p, w, done) => saveWork(p, w, `${done ? 'marked done' : 'reopened'}: ${where(p, w)}`, { done }),
+    // approved means it was submitted; taking back the submission takes back the approval
+    setIr(p, w, key, value) {
+      const approved = key === 'irApproved'
+      saveWork(p, w, `IR ${approved ? 'approved' : 'submitted'}${value ? '' : ', taken back'}: ${where(p, w)}`, {
+        irSubmitted: value || approved, irApproved: value && approved,
+      })
+    },
     setStart: (p, w, start) => saveWork(p, w, `start of ${where(p, w)}: ${start ?? 'none'}`, { start }),
     setDeadline(p, w, deadline) {
       const later = deadlineChange(w, deadline).postponed > w.postponed
@@ -123,6 +139,26 @@ export function makeActions({ db, member, data, onCommit }) {
       const weight = value === '' ? NaN : Number(value)
       if (!Number.isFinite(weight) || weight < 0) throw new Error('Enter 0 or more')
       save(p, `weight of ${trade.name}: ${weight}`, (b) => b.update(inside(p, 'trades', trade.id), { weight }))
+    },
+
+    addInvoice(p, fields, list) {
+      const { code, name } = checkInvoice(fields, list)
+      save(p, `added invoice ${code}`, (b) => b.set(inside(p, 'invoices'), { code, name, status: 'finished', ...stamp() }))
+    },
+    saveInvoice(p, invoice, change, list) {
+      const { code, name } = checkInvoice({ ...invoice, ...change }, list.filter((i) => i.id !== invoice.id))
+      const fields = { ...change, ...(change.code !== undefined && { code }), ...(change.name !== undefined && { name }) }
+      const status = STATUSES.find(([id]) => id === change.status)?.[1]
+      save(p, status ? `invoice ${code}: ${status}` : `changed invoice ${invoice.code}${code === invoice.code ? '' : ' to ' + code}`, (b) =>
+        b.update(inside(p, 'invoices', invoice.id), { ...fields, ...stamp() }))
+    },
+    removeInvoice: (p, invoice) => save(p, `removed invoice ${invoice.code}`, (b) => b.delete(inside(p, 'invoices', invoice.id))),
+
+    /** Where this person's calendar goes. History does not show the address: others may read it. */
+    setGmail(kind, { id, name }, text) {
+      const gmail = text.trim().toLowerCase()
+      if (gmail && !EMAIL.test(gmail)) throw new Error('Check the Gmail address')
+      save(null, `changed the calendar address of ${name}`, (b) => (gmail ? b.set(at('gmails', id), { kind, gmail }) : b.delete(at('gmails', id))))
     },
 
     addContractor(text) {

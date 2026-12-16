@@ -29,6 +29,8 @@ service cloud.firestore {
       return r.get(rule, false) == true && r.get(needs, false) == true
         && (r.get('allProjects', false) == true || email() in project.get('people', []));
     }
+    // whoever deletes a project sees everything that goes with it
+    function deletes(project) { return rules().get('seeInvoices', false) == true && bothOn('deleteProjects', 'seeComments', project); }
     function hasOn(rule, project) { return bothOn(rule, rule, project); }
     // "error || true" is true, so first make sure there is a role at all
     function sees(project) {
@@ -47,7 +49,15 @@ service cloud.firestore {
     }
     function blankWork() {
       let w = request.resource.data;
-      return w.done == false && w.contractorIds == [] && w.start == null && w.deadline == null && w.postponed == 0 && w.updatedBy == email();
+      return w.done == false && w.contractorIds == [] && w.start == null && w.deadline == null && w.postponed == 0
+        && !w.keys().hasAny(['irSubmitted', 'irApproved']) && w.updatedBy == email();
+    }
+    function goodInvoice() {
+      let i = request.resource.data;
+      return i.keys().hasOnly(['code', 'name', 'status', 'updatedBy', 'updatedAt'])
+        && i.code is string && i.code.size() > 0 && i.code.size() <= 60
+        && i.name is string && i.name.size() > 0 && i.name.size() <= 200
+        && i.status in ['finished', 'submitted', 'approved'] && i.updatedBy == email() && i.updatedAt == request.time;
     }
     // words are written as yourself, now, and never edited afterwards
     function asMyself() {
@@ -83,12 +93,12 @@ service cloud.firestore {
         || (request.resource.data.createdBy == email() && request.resource.data.people == [email()] && has('addProjects'));
       allow update: if admin()
         || (!changed().hasAny(['people', 'createdBy']) && hasOn('details', resource.data));
-      allow delete: if admin() || bothOn('deleteProjects', 'seeComments', resource.data);
+      allow delete: if admin() || deletes(resource.data);
 
       // everything below goes when the project is deleted
       match /{part}/{id} {
-        allow delete: if part in ['images', 'units', 'trades', 'works', 'comments']
-          && (admin() || bothOn('deleteProjects', 'seeComments', projectOf(p)));
+        allow delete: if part in ['images', 'units', 'trades', 'works', 'comments', 'invoices']
+          && (admin() || deletes(projectOf(p)));
       }
       match /images/{id} {
         allow read: if admin() || sees(projectOf(p));
@@ -116,16 +126,27 @@ service cloud.firestore {
         allow create: if blankWork() && creating(p);
         allow update: if admin()
           || (onlyChanges(['done']) && hasOn('tick', projectOf(p)))
+          || (onlyChanges(['irSubmitted', 'irApproved']) && request.resource.data.irSubmitted is bool
+            && request.resource.data.irApproved is bool && hasOn('tick', projectOf(p)))
           || (onlyChanges(['contractorIds']) && bothOn('assign', 'seeContractors', projectOf(p)))
           || (onlyChanges(['start', 'deadline', 'postponed']) && hasOn('dates', projectOf(p)))
           || (onlyChanges(['step', 'order', 'done']) && request.resource.data.done == false && hasOn('works', projectOf(p)));
         allow delete: if hasOn('works', projectOf(p));
+      }
+      match /invoices/{id} {
+        allow read: if admin() || hasOn('seeInvoices', projectOf(p));
+        allow create, update: if admin() || (goodInvoice() && bothOn('invoices', 'seeInvoices', projectOf(p)));
+        allow delete: if bothOn('invoices', 'seeInvoices', projectOf(p));
       }
       match /comments/{id} {
         allow read: if admin() || hasOn('seeComments', projectOf(p));
         allow create: if admin() || (asMyself() && bothOn('comment', 'seeComments', projectOf(p)));
         allow delete: if mine() && hasOn('seeComments', projectOf(p));
       }
+    }
+    // where each person's calendar goes; private, so admins only
+    match /gmails/{id} {
+      allow read, write: if admin();
     }
     match /log/{id} {
       allow get: if (resource == null || mine()) && active();

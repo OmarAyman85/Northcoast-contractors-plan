@@ -1,23 +1,26 @@
 const rule = (group, key, text, more) => ({ group, key, text, project: false, ...more })
 const inside = { project: true }
 
-/** Everything a role can be given. `needs`: does nothing without that rule. `project`: about what is inside one project. firestore.rules enforces each. */
+/** Everything a role can be given. `needs`: does nothing without those rules. `project`: about what is inside one project. firestore.rules enforces each. */
 export const RULES = [
   rule('where', 'allProjects', 'Every project, not only assigned ones'),
   rule('see', 'seeContractors', 'Contractor names'),
   rule('see', 'seeComments', 'Comments and notes', inside),
+  rule('see', 'seeInvoices', 'Invoices', inside),
   rule('see', 'chat', 'Team chat, read and write'),
-  rule('see', 'history', 'Everyone’s History', { note: 'Shows names of projects and contractors, and parts of comments' }),
+  rule('see', 'history', 'Everyone’s History', { note: 'Shows names of projects and contractors, invoice codes, and parts of comments' }),
   rule('do', 'tick', 'Tick works and steps', inside),
-  rule('do', 'comment', 'Write comments and notes', { ...inside, needs: 'seeComments' }),
+  rule('do', 'comment', 'Write comments and notes', { ...inside, needs: ['seeComments'] }),
   rule('do', 'works', 'Add, rename and remove works and steps', inside),
-  rule('do', 'assign', 'Assign contractors to works', { ...inside, needs: 'seeContractors' }),
-  rule('do', 'contractorList', 'Add and rename contractors', { needs: 'seeContractors' }),
+  rule('do', 'assign', 'Assign contractors to works', { ...inside, needs: ['seeContractors'] }),
+  rule('do', 'contractorList', 'Add and rename contractors', { needs: ['seeContractors'] }),
   rule('do', 'dates', 'Set and reset dates', inside),
   rule('do', 'weights', 'Set weights', inside),
   rule('do', 'details', 'Edit project details, team names and photos', inside),
   rule('do', 'addProjects', 'Add projects'),
-  rule('do', 'deleteProjects', 'Delete projects', { ...inside, needs: 'seeComments' }),
+  rule('do', 'invoices', 'Add, change and remove invoices', { ...inside, needs: ['seeInvoices'] }),
+  // whatever goes with the project has to be visible to whoever deletes it
+  rule('do', 'deleteProjects', 'Delete projects', { ...inside, needs: ['seeComments', 'seeInvoices'] }),
 ]
 const byKey = new Map(RULES.map((r) => [r.key, r]))
 
@@ -34,9 +37,8 @@ export const STARTING_ROLES = [
 /** Switches one rule, with the one it needs or those that need it. */
 export function setRule(rules, key, value) {
   const next = { ...rules, [key]: value }
-  const { needs } = byKey.get(key)
-  if (value && needs) next[needs] = true
-  if (!value) for (const r of RULES) if (r.needs === key && rules[r.key]) next[r.key] = false
+  if (value) for (const n of byKey.get(key).needs ?? []) next[n] = true
+  if (!value) for (const r of RULES) if (r.needs?.includes(key) && rules[r.key]) next[r.key] = false
   return next
 }
 
@@ -44,7 +46,7 @@ export function setRule(rules, key, value) {
 export function makeCan(member, roles, projects) {
   const admin = member.role === 'admin'
   const rules = roles.find((r) => r.id === member.role)?.rules ?? {}
-  const has = (key) => admin || (rules[key] === true && (!byKey.get(key).needs || rules[byKey.get(key).needs] === true))
+  const has = (key) => admin || [key, ...(byKey.get(key).needs ?? [])].every((k) => rules[k] === true)
   const onProject = (id) => has('allProjects') || !!projects.find((p) => p.id === id)?.people?.includes(member.id)
   return { admin, onProject, may: (key, projectId) => has(key) && (projectId === undefined || !byKey.get(key).project || onProject(projectId)) }
 }

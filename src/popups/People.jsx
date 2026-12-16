@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { createAccount } from '../data/accounts.js'
+import { EMAIL } from '../data/actions.js'
 import { useData } from '../data/contexts.js'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
 import Popup from '../ui/Popup.jsx'
 
-const EMAIL = /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/ // no slash: the email is the document's name
 const WHY = {
   'auth/email-already-in-use': 'This email already has an account. Delete it in Firebase (Authentication → Users), then try again.',
   'auth/network-request-failed': 'No connection. Try again when you are online.',
