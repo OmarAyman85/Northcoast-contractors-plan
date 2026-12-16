@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { buildRows } from '../src/logic/progress.js'
 import { fillFor } from '../src/screens/PlanView.jsx'
@@ -55,4 +55,38 @@ test('choosing a trade relabels the units', async () => {
   await user.click(screen.getByRole('button', { name: 'Painting' }))
   expect(within(screen.getByRole('button', { name: /Unit 1A/ })).getByText('none')).toBeInTheDocument()
   expect(within(screen.getByRole('button', { name: /Unit 2A/ })).getByText('—')).toBeInTheDocument()
+})
+
+describe('a tap on the plan while a unit is open', () => {
+  // jsdom has no layout: what lies under the finger is given here
+  const tapOver = (element) => {
+    document.elementsFromPoint = () => [element]
+    fireEvent.click(document.querySelector('.modal.low'))
+    delete document.elementsFromPoint
+  }
+  const lot = (id) => document.getElementById('lot-' + id)
+  test('goes to the other unit without closing, from its top, and nothing stays armed', async () => {
+    navigate('p')
+    const { user } = show(<Project projectId="p" tab="plan" />)
+    await user.click(lot('1A'))
+    await user.click(screen.getByRole('button', { name: 'Reset dates of Unit 1A' }))
+    const popup = screen.getByRole('dialog')
+    const content = popup.querySelector('.modal-content')
+    content.scrollTop = 50
+    tapOver(lot('2A').querySelector('rect'))
+    expect(screen.getByRole('heading', { name: 'Unit 2A' })).toBeVisible()
+    expect(screen.getByRole('dialog')).toBe(popup)
+    expect(content.scrollTop).toBe(0)
+    expect(lot('2A')).toHaveClass('sel')
+    expect(screen.getByRole('button', { name: 'Reset dates of Unit 2A' })).toBeVisible()
+  })
+  test('closes beside the units and on the open one', async () => {
+    navigate('p')
+    const { user } = show(<Project projectId="p" tab="plan" />)
+    for (const under of [() => document.querySelector('.plan'), () => lot('1A')]) {
+      await user.click(lot('1A'))
+      tapOver(under())
+      expect(screen.queryByRole('dialog')).toBeNull()
+    }
+  })
 })

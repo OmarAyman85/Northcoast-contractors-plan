@@ -14,7 +14,7 @@ Everything here is on the free Spark plan. No card is needed. Button names in th
 
 ## 3. Turn on sign-in
 1. Open **Security → Authentication**, choose **Get started**, then **Email/Password**. Enable only the first switch.
-2. Open **Settings → Authorized domains** and add `omarayman85.github.io`.
+2. Open **Settings → Authorized domains** and add `khaledsherif99.github.io`.
 
 ## 4. Get the web app settings
 1. Open **Project settings** (the gear). Under **Your apps**, choose the web icon `</>`.
@@ -58,8 +58,7 @@ The `uid` matters. Anyone can register an account with any email, so the app let
 In the GitHub repo:
 
 1. **Settings → Pages → Source**: GitHub Actions.
-2. **Settings → Environments → github-pages**: allow the branch `react-app`.
-3. Push `react-app`. The **Actions** tab shows the progress.
+2. Push `main`. The **Actions** tab shows the progress.
 
 ## 8. Sign in and load the data
 1. Open the app and sign in with that email and password. This first visit creates the four starting roles: Admin, Project manager, Manager and Supervisor.
@@ -86,7 +85,7 @@ Choose a quiet moment. Between steps 2 and 4 only admins can work.
 
 1. As admin, download a backup: **App → Download backup**.
 2. Send the new permission rules, as in step 5 above.
-3. Push `react-app` straight after. Publishing takes about 2 minutes.
+3. Push `main` straight after. Publishing takes about 2 minutes.
 4. As admin, open the app and accept the new version. This creates the roles and keeps everyone on the projects they had.
 5. Open **App → Roles and access** and **Project settings** and check that they look right. Then ask a manager and a supervisor to sign in.
 

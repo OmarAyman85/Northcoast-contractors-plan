@@ -62,6 +62,21 @@ export default function Project({ projectId, tab: asked }) {
     document.getElementById('lot-' + unitId)?.scrollIntoView?.({ behavior: 'smooth', block: phone ? 'start' : 'center', inline: 'center' })
   }, [unitId, tab])
 
+  // the open unit lies over the plan: a tap on another unit goes there instead of only closing
+  useEffect(() => {
+    if (!unitId) return
+    const tap = (e) => {
+      if (!e.target.matches?.('.modal.low')) return
+      const id = document.elementsFromPoint(e.clientX, e.clientY).map((x) => x.closest('.lot')).find(Boolean)?.id.slice('lot-'.length)
+      if (!id || id === unitId) return
+      e.stopPropagation()
+      e.target.querySelector('.modal-content').scrollTop = 0
+      setUnitId(id)
+    }
+    addEventListener('click', tap, true)
+    return () => removeEventListener('click', tap, true)
+  }, [unitId])
+
   const showUnit = (id) => {
     navigate(projectId, 'plan')
     setUnitId(id)

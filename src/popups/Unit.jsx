@@ -44,7 +44,7 @@ export default function Unit({ projectId, unitId, onClose }) {
       {flags.late > 0 && <p className="ban"><b>Overdue: </b>{flags.late} work{flags.late > 1 && 's'} past the deadline.</p>}
       <div className="tools">
         {can.may('works', p) && <button className="chip" type="button" onClick={() => setInner({ name: 'edit' })}>Edit works (+ / −)</button>}
-        {can.may('dates', p) && <ConfirmButton label={`Reset dates of ${unit.title}`} onConfirm={() => actions.clearDates(p, works[p].filter((w) => w.unitId === unitId))} />}
+        {can.may('dates', p) && <ConfirmButton key={unitId} label={`Reset dates of ${unit.title}`} onConfirm={() => actions.clearDates(p, works[p].filter((w) => w.unitId === unitId))} />}
         <button className="chip" type="button" onClick={() => setInner({ name: 'team' })}>Team</button>
         {can.may('seeComments', p) && <button className="chip" type="button" onClick={() => setInner({ name: 'notes' })}>Notes{notes.length > 0 && ` (${notes.length})`}</button>}
       </div>
