@@ -28,3 +28,9 @@ Development build against the local emulators, in desktop Chrome, as the test ma
 | Project manager and supervisor sign in | Only the assigned project; the supervisor has ticks, team and notes, and no editing |
 | Supervisor is given a new role that only sees comments, while the app is open | The page reloads by itself; contractor names, chat and ticks are gone, and no contractor name is stored in the browser |
 | Manager ticks a work without a connection, is taken off the project meanwhile, connection returns | The project is removed from the browser, the page reloads, and "Not saved: marked done: Block works · BL52 · A" stays until dismissed |
+
+## Invoices and IR (2026-12-16, desktop Chrome, local test data)
+- Invoices added, moved, edited; a repeated code refused and the text kept; Arabic name; 1500 px and 393 px wide.
+- A manager saw no invoices, saw them once the rule was on, and went back to the plan when it was off.
+- IR approved also ticked IR submitted.
+- Not tried: a real phone, the calendar script in a real Google account.

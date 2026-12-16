@@ -58,7 +58,7 @@ export default function Invoices({ projectId }) {
   const list = useInvoices(projectId)
   const mayEdit = can.may('invoices', projectId)
   return (
-    <main className="app invs">
+    <main className="invs">
       <div>
         <div className="sub" dir="auto">{projects.find((p) => p.id === projectId).name}</div>
         <h1>Invoices</h1>
