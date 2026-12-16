@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useData, useRun, useToast } from '../data/contexts.js'
 import { daysLeft, todayIso } from '../logic/dates.js'
+import { hasIr } from '../logic/progress.js'
 import { AddRow, ContractorInput, DateInput, SavedInput } from '../ui/fields.jsx'
 import { Chevron } from '../ui/icons.jsx'
 import Popup from '../ui/Popup.jsx'
@@ -45,7 +46,23 @@ function Fields({ projectId, work }) {
   )
 }
 
-function Step({ projectId, work }) {
+/** Where the inspection request of this step is. It does not count in the progress. */
+function Ir({ projectId, work }) {
+  const { actions, can } = useData()
+  const approve = can.may('irApprove', projectId)
+  // taking back an approved one also takes back the approval
+  const submit = can.may('irSubmit', projectId) && (approve || !work.irApproved)
+  return (
+    <div className="ir">
+      {[['irSubmitted', 'IR submitted', submit], ['irApproved', 'IR approved', approve]].map(([key, text, may]) =>
+        may ? (
+          <label className="prow pick" key={key}><input type="checkbox" checked={work[key] === true} onChange={(e) => actions.setIr(projectId, work, key, e.target.checked)} /><span>{text}</span></label>
+        ) : <p className="sub" key={key}>{work[key] ? text + ' ✓' : text + ': not yet'}</p>)}
+    </div>
+  )
+}
+
+function Step({ projectId, work, tradeName }) {
   const { contractors, actions, can } = useData()
   const [open, setOpen] = useState(false)
   const names = namesOf(work, contractors)
@@ -64,6 +81,7 @@ function Step({ projectId, work }) {
         </button>
         <span className="chev"><Chevron /></span>
       </div>
+      {hasIr(tradeName, work.step) && <Ir projectId={projectId} work={work} />}
       {open && <div className="stpb"><Fields projectId={projectId} work={work} /></div>}
     </div>
   )
@@ -82,7 +100,7 @@ export default function Work({ projectId, unit, row, comments, blocked, onClose 
         {blocked && left.length > 0 && <p className="ban" role="status">Finish all steps first. Left: {left.join(', ')}</p>}
         {['works', 'assign', 'dates', 'weights'].some(may) && <p className="hint">Changes save by themselves.</p>}
         <h3 className="sec">{row.hasSteps ? 'Steps' : may('seeContractors') ? 'Contractor and dates' : 'Dates'} {!row.hasSteps && <DueTag left={row.daysLeft} always={row.counted} />}</h3>
-        {row.hasSteps ? row.steps.map((s) => <Step key={s.id} projectId={projectId} work={s} />) : <Fields projectId={projectId} work={row.steps[0]} />}
+        {row.hasSteps ? row.steps.map((s) => <Step key={s.id} projectId={projectId} work={s} tradeName={row.name} />) : <Fields projectId={projectId} work={row.steps[0]} />}
         {may('works') && (
           <div className="steps">
             {!row.hasSteps && (

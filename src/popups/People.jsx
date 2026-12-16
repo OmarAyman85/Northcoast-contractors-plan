@@ -3,6 +3,7 @@ import { createAccount } from '../data/accounts.js'
 import { EMAIL } from '../data/actions.js'
 import { useData } from '../data/contexts.js'
 import ConfirmButton from '../ui/ConfirmButton.jsx'
+import { GmailField } from '../ui/fields.jsx'
 import Popup from '../ui/Popup.jsx'
 
 const WHY = {
@@ -60,7 +61,8 @@ function NewPassword({ person, onClose, onDone }) {
 }
 
 export default function People({ onClose }) {
-  const { member, roles, actions, useMembers } = useData()
+  const { member, roles, actions, useMembers, useGmails } = useData()
+  const gmails = useGmails()
   const nameOf = (id) => roles.find((r) => r.id === id)?.name
   const options = roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)
   const list = useMembers()
@@ -105,6 +107,7 @@ export default function People({ onClose }) {
             {!self && (m.active
               ? <ConfirmButton className="lk" label="Switch off" confirmLabel="Tap again to switch off" onConfirm={() => actions.updateMember(m, { active: false })} />
               : <button className="lk" type="button" onClick={() => actions.updateMember(m, { active: true })}>Switch on</button>)}
+            <GmailField kind="person" person={m} value={gmails[m.id]} />
           </div>
         )
       })}

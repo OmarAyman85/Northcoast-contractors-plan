@@ -10,6 +10,8 @@ export const RULES = [
   rule('see', 'chat', 'Team chat, read and write'),
   rule('see', 'history', 'Everyone’s History', { note: 'Shows names of projects and contractors, invoice codes, and parts of comments' }),
   rule('do', 'tick', 'Tick works and steps', inside),
+  rule('do', 'irSubmit', 'Mark IR submitted', inside),
+  rule('do', 'irApprove', 'Mark IR approved', { ...inside, needs: ['irSubmit'] }),
   rule('do', 'comment', 'Write comments and notes', { ...inside, needs: ['seeComments'] }),
   rule('do', 'works', 'Add, rename and remove works and steps', inside),
   rule('do', 'assign', 'Assign contractors to works', { ...inside, needs: ['seeContractors'] }),
@@ -25,8 +27,8 @@ export const RULES = [
 const byKey = new Map(RULES.map((r) => [r.key, r]))
 
 const on = (...keys) => Object.fromEntries(keys.map((k) => [k, true]))
-const supervisor = on('seeContractors', 'seeComments', 'chat', 'tick', 'comment')
-const manager = { ...supervisor, ...on('works', 'assign', 'contractorList', 'dates', 'weights', 'details') }
+const supervisor = on('seeContractors', 'seeComments', 'chat', 'tick', 'irSubmit', 'comment')
+const manager = { ...supervisor, ...on('irApprove', 'works', 'assign', 'contractorList', 'dates', 'weights', 'details') }
 export const STARTING_ROLES = [
   { id: 'admin', name: 'Admin', order: 0, rules: {} }, // its rights come from the id
   { id: 'projectManager', name: 'Project manager', order: 1, rules: { ...manager } },

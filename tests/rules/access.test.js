@@ -41,7 +41,8 @@ const ROWS = [
   ['details', 'rename the project', (db, p) => updateDoc(doc(db, 'projects', p), { name: 'Uno' })],
   ['details', 'change a photo', (db, p) => setDoc(doc(db, `projects/${p}/images/photo1`), { data: 'y' })],
   ['details', 'change the team', (db, p) => updateDoc(doc(db, `projects/${p}/units/u1`), { pm: ['Z'] })],
-  ['tick', 'mark the IR', (db, p) => change(db, p, { irSubmitted: true, irApproved: true })],
+  ['irSubmit', 'mark the IR submitted', (db, p) => change(db, p, { irSubmitted: true })],
+  ['irApprove', 'mark the IR approved', (db, p) => change(db, p, { irSubmitted: true, irApproved: true })],
   ['seeInvoices', 'list invoices', (db, p) => getDocs(collection(db, `projects/${p}/invoices`))],
   ['invoices', 'add an invoice', (db, p) => setDoc(doc(db, `projects/${p}/invoices/i2`), { ...invoice, ...stamp() })],
   ['invoices', 'change an invoice', (db, p) => updateDoc(doc(db, `projects/${p}/invoices/i1`), { status: 'approved', ...stamp() })],
@@ -102,8 +103,9 @@ test('a role for every project reads them all', async () => {
 describe('one rule cannot do another’s job', () => {
   test.each([
     ['tick', 'move the deadline', (db) => change(db, 'p1', { done: true, deadline: '2027-01-01' })],
-    ['tick', 'mark the IR and move the deadline', (db) => change(db, 'p1', { irSubmitted: true, deadline: '2027-01-01' })],
-    ['tick', 'write something else than yes or no in the IR', (db) => change(db, 'p1', { irSubmitted: 'maybe' })],
+    ['irSubmit', 'mark the IR and move the deadline', (db) => change(db, 'p1', { irSubmitted: true, deadline: '2027-01-01' })],
+    ['irApprove', 'write something else than yes or no in the IR', (db) => change(db, 'p1', { irSubmitted: 'maybe' })],
+    ['irApprove', 'approve an IR that is not submitted', (db) => change(db, 'p1', { irApproved: true })],
     ['works', 'add a work with an approved IR', (db) => setDoc(doc(db, 'projects/p1/works/w2'), { ...blank, irApproved: true, ...stamp() })],
     ['invoices', 'use an unknown status', (db) => updateDoc(doc(db, 'projects/p1/invoices/i1'), { status: 'paid', ...stamp() })],
     ['invoices', 'leave the code empty', (db) => setDoc(doc(db, 'projects/p1/invoices/i2'), { ...invoice, code: '', ...stamp() })],
@@ -175,4 +177,12 @@ test('only admins see or change calendar addresses', async () => {
   for (const t of tries(as('manager'))) await assertFails(t())
   for (const t of tries(as('off'))) await assertFails(t())
   for (const t of tries(as('admin'))) await assertSucceeds(t())
+})
+test('an approved IR can be taken back only by someone who may approve', async () => {
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'projects/p1/works/w1'), { irSubmitted: true, irApproved: true }))
+  await setRole(env, 'manager', { irSubmit: true })
+  await assertFails(change(as('manager'), 'p1', { irSubmitted: false }))
+  await assertFails(change(as('manager'), 'p1', { irSubmitted: false, irApproved: false }))
+  await setRole(env, 'manager', { irSubmit: true, irApprove: true })
+  await assertSucceeds(change(as('manager'), 'p1', { irSubmitted: false, irApproved: false }))
 })

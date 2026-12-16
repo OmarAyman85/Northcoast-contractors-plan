@@ -191,3 +191,12 @@ body.open .app{padding-bottom:68vh}
 .tl .prow.sw{display:flex;margin:0;gap:12px;color:var(--fg);font-size:14px;cursor:pointer;padding:4px 0}.sw small{display:block;font-size:12px;color:var(--mu)}
 .sw .form-check-input{float:none;flex:none;width:44px;height:24px;margin:0;cursor:pointer;background-color:var(--sf2);border-color:var(--mu)}.sw .form-check-input:checked{background-color:var(--ac);border-color:var(--ac)}
 .sw .form-check-input:not(:checked){--bs-form-switch-bg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3E%3Ccircle r='3' fill='%23808f9a'/%3E%3C/svg%3E")}.foot{box-shadow:0 20px 0 var(--sf)}
+
+/* invoices, IR ticks, calendar address */
+.hs{font-size:20px;margin:8px 0 0}.hinv{display:grid;gap:12px;margin-top:20px}.pcs .h3{font-size:20px;font-weight:500}.pst{flex-wrap:wrap}
+main.invs{display:grid;gap:16px;align-content:start;max-width:1080px;margin:0 auto;padding:20px 16px 40px}.invs h1{font-size:30px;margin:0}
+.invnew{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));align-items:end}.invnew .send{min-height:44px}
+.invg{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start}.invg h2{font-size:17px;margin:0 0 6px}.invg h2 small{color:var(--mu);font-weight:400}
+.inv{display:grid;gap:8px;border-top:1px solid var(--ln);padding:12px 0}.invt{display:flex;align-items:flex-start;gap:12px}.invt .who{flex:1;min-width:0;display:grid;overflow-wrap:anywhere}.inv .lk{min-height:44px;margin:0;justify-self:start}
+.ir{display:grid;padding:0 14px 8px 14px}.ir .prow.pick{border:0;margin:0}.ir p{margin:0;padding:4px 0}
+.gm{flex:1 1 100%}.gm span{font-size:12px;color:var(--mu)}

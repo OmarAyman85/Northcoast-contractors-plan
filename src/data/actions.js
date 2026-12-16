@@ -79,7 +79,7 @@ export function makeActions({ db, member, data, onCommit }) {
     setIr(p, w, key, value) {
       const approved = key === 'irApproved'
       saveWork(p, w, `IR ${approved ? 'approved' : 'submitted'}${value ? '' : ', taken back'}: ${where(p, w)}`, {
-        irSubmitted: value || approved, irApproved: value && approved,
+        irSubmitted: value || approved, ...((approved || w.irApproved) && { irApproved: value && approved }),
       })
     },
     setStart: (p, w, start) => saveWork(p, w, `start of ${where(p, w)}: ${start ?? 'none'}`, { start }),

@@ -8,6 +8,7 @@ import { todayIso } from './logic/dates.js'
 import ConfirmButton from './ui/ConfirmButton.jsx'
 import Crash from './ui/Crash.jsx'
 import Home from './screens/Home.jsx'
+import Invoices from './screens/Invoices.jsx'
 import Project from './screens/Project.jsx'
 import SignIn from './screens/SignIn.jsx'
 import { useRoute } from './ui/history.js'
@@ -16,7 +17,7 @@ import Toasts from './ui/Toasts.jsx'
 import Update from './ui/Update.jsx'
 
 export function Main() {
-  const { projects } = useData()
+  const { projects, can } = useData()
   const { projectId, tab } = useRoute()
   const [popup, setPopup] = useState(null)
   const [, setDay] = useState(todayIso)
@@ -32,7 +33,9 @@ export function Main() {
   return (
     <OpenContext value={open}>
       <NavBar projectId={current} />
-      {current ? <Project key={projectId} projectId={projectId} tab={tab} /> : <Home />}
+      {!current ? <Home />
+        : tab === 'invoices' && can.may('seeInvoices', projectId) ? <Invoices key={projectId} projectId={projectId} />
+          : <Project key={projectId} projectId={projectId} tab={tab} />}
       {Shown && <Shown key={popup.name + JSON.stringify(popup.props)} {...popup.props} onClose={() => open(null)} />}
     </OpenContext>
   )

@@ -8,7 +8,7 @@ test('a project card shows weighted progress, units and late works', () => {
   const data = makeData()
   data.works.p[4].deadline = '2020-01-01'
   show(<Home />, data)
-  const card = within(screen.getByRole('button', { name: /Alpha/ }))
+  const card = within(screen.getAllByRole('button', { name: /Alpha/ })[0])
   // 1A: (3 + 5×2/3) / 8 = 79%, 2A: 0%, average 40%
   expect(card.getByText('40% done')).toBeVisible()
   expect(card.getByText('2 villas')).toBeVisible()
@@ -16,7 +16,7 @@ test('a project card shows weighted progress, units and late works', () => {
 })
 test('opens the project', async () => {
   const { user } = show(<Home />)
-  await user.click(screen.getByRole('button', { name: /Alpha/ }))
+  await user.click(screen.getAllByRole('button', { name: /Alpha/ })[0])
   expect(location.hash).toBe('#/p/plan')
 })
 test('only admins can add projects', () => {

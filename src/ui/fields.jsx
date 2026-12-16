@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useData, useRun } from '../data/contexts.js'
 
 /** Keeps what is being typed until it is saved, so live updates never overwrite it. Closing the popup also saves. */
 function useDraft(value, save) {
@@ -75,5 +76,18 @@ export function ContractorInput({ ids, contractors, onChange, onNew }) {
         value={shown} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} />
       <datalist id={id + 'l'}>{contractors.filter((c) => !ids.includes(c.id)).map((c) => <option key={c.id} value={c.name} />)}</datalist>
     </div>
+  )
+}
+
+/** Where a person's calendar goes; admins only. */
+export function GmailField({ kind, person, value = '' }) {
+  const { actions } = useData()
+  const run = useRun()
+  return (
+    <label className="fl gm">
+      <span>Gmail for the calendar</span>
+      <SavedInput dir="ltr" type="text" inputMode="email" autoCapitalize="none" autoComplete="off" spellCheck="false" maxLength={254}
+        aria-label={`Gmail for ${person.name}’s calendar`} value={value} onSave={(text) => run(() => actions.setGmail(kind, person, text))} />
+    </label>
   )
 }

@@ -226,8 +226,17 @@ test('invoices are added, corrected, moved and removed', async () => {
   await s.settle()
   expect(await all()).toEqual([['B-2', 'Paint', 'submitted']])
 })
-test('approving an IR submits it, and taking back the submission takes back the approval', async () => {
+test('a supervisor submits an IR and takes it back', async () => {
   const s = await open('supervisor', 'Super')
+  const ir = () => s.state.works.p1.find((w) => w.id === 'w1')
+  for (const value of [true, false]) {
+    s.actions.setIr('p1', ir(), 'irSubmitted', value)
+    await s.settle()
+    expect(ir().irSubmitted).toBe(value)
+  }
+})
+test('approving an IR submits it, and taking back the submission takes back the approval', async () => {
+  const s = await open()
   const ir = () => s.state.works.p1.find((w) => w.id === 'w1')
   s.actions.setIr('p1', ir(), 'irApproved', true)
   await s.settle()

@@ -52,6 +52,13 @@ service cloud.firestore {
       return w.done == false && w.contractorIds == [] && w.start == null && w.deadline == null && w.postponed == 0
         && !w.keys().hasAny(['irSubmitted', 'irApproved']) && w.updatedBy == email();
     }
+    // yes or no, and approved only when submitted
+    function goodIr() {
+      let w = request.resource.data;
+      let submitted = w.get('irSubmitted', false);
+      let approved = w.get('irApproved', false);
+      return submitted is bool && approved is bool && (submitted || !approved);
+    }
     function goodInvoice() {
       let i = request.resource.data;
       return i.keys().hasOnly(['code', 'name', 'status', 'updatedBy', 'updatedAt'])
@@ -126,8 +133,8 @@ service cloud.firestore {
         allow create: if blankWork() && creating(p);
         allow update: if admin()
           || (onlyChanges(['done']) && hasOn('tick', projectOf(p)))
-          || (onlyChanges(['irSubmitted', 'irApproved']) && request.resource.data.irSubmitted is bool
-            && request.resource.data.irApproved is bool && hasOn('tick', projectOf(p)))
+          || (onlyChanges(['irSubmitted']) && goodIr() && hasOn('irSubmit', projectOf(p)))
+          || (onlyChanges(['irSubmitted', 'irApproved']) && goodIr() && bothOn('irApprove', 'irSubmit', projectOf(p)))
           || (onlyChanges(['contractorIds']) && bothOn('assign', 'seeContractors', projectOf(p)))
           || (onlyChanges(['start', 'deadline', 'postponed']) && hasOn('dates', projectOf(p)))
           || (onlyChanges(['step', 'order', 'done']) && request.resource.data.done == false && hasOn('works', projectOf(p)));

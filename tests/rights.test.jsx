@@ -5,6 +5,7 @@ import { RULES } from '../src/logic/access.js'
 import DeleteProject from '../src/popups/DeleteProject.jsx'
 import Menu from '../src/popups/Menu.jsx'
 import Unit from '../src/popups/Unit.jsx'
+import Invoices from '../src/screens/Invoices.jsx'
 import Home from '../src/screens/Home.jsx'
 import { navigate } from '../src/ui/history.js'
 import { makeData, show, work } from './helpers.jsx'
@@ -20,6 +21,7 @@ function person(rules, more) {
   data.works.p[4].deadline = '2020-01-01'
   data.works.p[4].contractorIds = ['c1']
   data.works.p.push(work('1A', 'paint'))
+  data.trades.p[1].name = 'Electric'
   return data
 }
 const unit = <Unit projectId="p" unitId="1A" onClose={() => {}} />
@@ -46,7 +48,11 @@ describe.each([
   ['chat', 'Chat', <Main />, button('💬 Chat')],
   ['history', 'History', <Main />, button('History')],
   ['tick', 'tick a work', unit, button('Reopen: Block works')],
-  ['tick', 'tick a step', unit, button('Mark done: Final walls'), openWork('Plastering')],
+  ['tick', 'tick a step', unit, button('Mark done: Final walls'), openWork('Electric')],
+  ['irSubmit', 'IR submitted', unit, label('IR submitted'), openWork('Electric')],
+  ['irApprove', 'IR approved', unit, label('IR approved'), openWork('Electric')],
+  ['seeInvoices', 'section on Home', <Home />, () => screen.queryByRole('heading', { name: 'Invoices' })],
+  ['invoices', 'form', <Invoices projectId="p" />, label('Code')],
   ['works', 'Edit works', unit, button(/^Edit works/)],
   ['works', 'steps', unit, label('Add step'), openWork('Block works')],
   ['assign', 'contractor field', unit, () => screen.queryByRole('combobox', { name: 'Contractor' }), openWork('Block works')],
@@ -124,8 +130,8 @@ test('deleting a project offers a backup to admins only', () => {
 test('a role with nothing allowed opens a project, its units and works', async () => {
   const { user } = show(<Main />, person(NONE))
   await user.click(screen.getByRole('button', { name: /Unit 1A/ }))
-  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Plastering/ }))
-  const popup = within(screen.getByRole('dialog', { name: 'Plastering' }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Electric/ }))
+  const popup = within(screen.getByRole('dialog', { name: 'Electric' }))
   await user.click(popup.getByRole('button', { name: /Final walls/ }))
   expect(popup.queryByText(/Contractor|assigned/)).toBeNull()
   expect(popup.getByText('Deadline')).toBeVisible()

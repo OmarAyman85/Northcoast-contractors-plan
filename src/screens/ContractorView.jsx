@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useData, useRun } from '../data/contexts.js'
 import { groupByContractor } from '../logic/contractors.js'
-import { SavedInput } from '../ui/fields.jsx'
+import { GmailField, SavedInput } from '../ui/fields.jsx'
 
-function Card({ group, onUnit }) {
+function Card({ group, gmail, onUnit }) {
   const { can, actions } = useData()
   const run = useRun()
   const [renaming, setRenaming] = useState(false)
@@ -22,6 +22,7 @@ function Card({ group, onUnit }) {
         )}
         <small>{pending ? `${pending} of ${total} left` : `all ${total} done`}</small>
       </h3>
+      {can.admin && <GmailField kind="contractor" person={contractor} value={gmail} />}
       {jobs.map(({ trade, units }) => (
         <div className="job" key={trade.id}>
           <div dir="auto">{trade.name}</div>
@@ -37,7 +38,8 @@ function Card({ group, onUnit }) {
 }
 
 export default function ContractorView({ projectId, onUnit }) {
-  const { works, trades, units, contractors, projects } = useData()
+  const { works, trades, units, contractors, projects, useGmails } = useData()
+  const gmails = useGmails()
   const [text, setText] = useState('')
   const word = projects.find((p) => p.id === projectId).unitWord
   const find = text.trim().toLowerCase()
@@ -48,7 +50,7 @@ export default function ContractorView({ projectId, onUnit }) {
     <section className="view enter">
       <label className="sub" htmlFor="q">{label}</label>
       <input className="q" id="q" type="search" dir="auto" autoComplete="off" placeholder={label} value={text} onChange={(e) => setText(e.target.value)} />
-      <div className="cards">{groups.map((g) => <Card key={g.contractor.id} group={g} onUnit={onUnit} />)}</div>
+      <div className="cards">{groups.map((g) => <Card key={g.contractor.id} group={g} gmail={gmails[g.contractor.id]} onUnit={onUnit} />)}</div>
       {!groups.length && <p className="empty">{find ? 'No contractor matches.' : 'No contractors assigned yet.'}</p>}
     </section>
   )

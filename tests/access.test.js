@@ -6,12 +6,12 @@ const can = (member, rules, projects = [{ id: 'p', people: ['me'] }, { id: 'q', 
   makeCan({ id: 'me', ...member }, rules ? [{ id: 'r', rules }] : [], projects)
 
 test('starting values', () => {
-  expect(RULES).toHaveLength(17)
+  expect(RULES).toHaveLength(19)
   expect(STARTING_ROLES.map((r) => r.name)).toEqual(['Admin', 'Project manager', 'Manager', 'Supervisor'])
   for (const r of STARTING_ROLES) expect(r.rules).not.toHaveProperty('seeInvoices') // private until the admin decides
-  expect(Object.keys(role('supervisor').rules).sort()).toEqual(['chat', 'comment', 'seeComments', 'seeContractors', 'tick'])
+  expect(Object.keys(role('supervisor').rules).sort()).toEqual(['chat', 'comment', 'irSubmit', 'seeComments', 'seeContractors', 'tick'])
   expect(Object.keys(role('manager').rules).sort()).toEqual(
-    ['assign', 'chat', 'comment', 'contractorList', 'dates', 'details', 'seeComments', 'seeContractors', 'tick', 'weights', 'works'])
+    ['assign', 'chat', 'comment', 'contractorList', 'dates', 'details', 'irApprove', 'irSubmit', 'seeComments', 'seeContractors', 'tick', 'weights', 'works'])
   expect(role('projectManager').rules).toEqual(role('manager').rules)
 })
 test('a rule works only on assigned projects, unless the role covers all', () => {
