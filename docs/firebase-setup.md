@@ -73,6 +73,8 @@ Open **App → Roles and access**. Choose a role, switch rules on or off, then *
 
 - **+ Add role** starts a role with everything off.
 - **Remove** works only when nobody has the role, not even someone switched off.
+- **Invoices** start switched off for every role except Admin. Switch on **Invoices** to let a role see them, and **Add, change and remove invoices** to let it change them.
+- **Mark IR submitted** and **Mark IR approved** are the two ticks under the electric first fix.
 - The Admin role always has everything. Only admins see People, backups and this list.
 
 Someone forgot their password? Delete their account in **Authentication → Users**, then choose **New password** next to their name in **App → People** (or **People** in the top bar on a computer).
