@@ -21,7 +21,9 @@ Signed in to the Google account that owns the Firebase project:
 6. Choose `run` and press **Run** to fill the calendars now.
 
 ## 3. What people do
-They get an email from Google Calendar with a link that adds the calendar. They can read it but not change it.
+They get an email from Google Calendar. The calendar appears only after they click the link in it and choose **Add**, in the same Google account the email was sent to. They can read it but not change it.
+
+Tried on 2026-12-16 with one Gmail: the script read the database, the shared calendar arrived, the event moved, and the calendar left the list when sharing stopped. Google's daily limit on sharing was not tried.
 
 ## Good to know
 - A change in the app is in the calendar within about 15 minutes. A restored backup may take until the night.
